@@ -34,12 +34,12 @@
   #pal button { width: 30px; height: 30px; padding: 0; border-radius: 7px; border: 2px solid #4a5260; cursor: pointer; }
   #flip {                                          /* gumb za okret: dolje na ekranu, uvijek vidljiv nakon rušenja */
     position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 5;
-    font: 600 13px system-ui, sans-serif; color: #e8e8e8; background: rgba(29,33,41,.82);
-    border: 1px solid #4a5260; border-radius: 9px; padding: 8px 12px; cursor: pointer;
+    font: 600 19px system-ui, sans-serif; color: #e8e8e8; background: rgba(29,33,41,.82);
+    border: 1px solid #4a5260; border-radius: 12px; padding: 12px 22px; cursor: pointer;
   }
   #flip[hidden] { display: none; }
   #hint {
-    position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
     font-size: 13px; color: #b9bec8; text-align: center; pointer-events: none; white-space: nowrap;
     transition: opacity 1s; z-index: 4;
   }
@@ -82,7 +82,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.70 · 17. 12. 2026.</p>
+  <p>Verzija 1.89 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -187,8 +187,9 @@ function crackRibbon(rs, widthScale) {               // trake pukotine na polumj
     crackPaths.push(crackPath(main[k].t, main[k].p, main[k].a + side * (1.0 + Math.random() * 0.3), 8, 0.01));
   }
 }
-const crackGeo = crackRibbon(1.004, 1.0), crackGlowGeo = crackRibbon(1.001, 1.5);
-const crackVerts = crackGeo.attributes.position.count;
+let crackGeo = crackRibbon(1.004, 1.0), crackGlowGeo = crackRibbon(1.001, 1.5);
+let crackVerts = crackGeo.attributes.position.count, crackFrom = 0;   // crackFrom: dio pukotine koji je već vidljiv prije produljenja
+
 const crackMesh = new THREE.Mesh(crackGeo, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35, side: THREE.DoubleSide }));
 const crackLight = new THREE.Mesh(crackGlowGeo, new THREE.MeshStandardMaterial({ color: 0xe8f0f4, emissive: 0x9fb4bf, emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
 crackMesh.visible = false; crackLight.visible = false; crackGeo.setDrawRange(0, 0); crackGlowGeo.setDrawRange(0, 0);
@@ -285,16 +286,16 @@ const flakeTex = (() => {
 const flakeMat = new THREE.PointsMaterial({ size: 0.09, map: flakeTex, alphaTest: 0.3, color: 0xffffff });
 // ---------- rasute kocke: 500 nasumičnih kocaka modela izlete kad se uključe Pahulje ----------
 let debrisCells = [], debrisIM = null, debrisCount = 0, pressCount = 0;
-const PRESSES = 6;                                  // broj pritisaka na Pahulje: svaki ruši sljedeću petinu
+const PRESSES = 5;                                  // broj pritisaka na Pahulje: svaki ruši sljedeću petinu
 let dbas, dpar, dpos, dvel, drot, dspin, dsign, dstart, dgone, dsink, dmode, dmv, dsnow;
-const FRAC = [0.2, 0.2, 0.2, 0.15, 0.25];       // udio ŠPUD zone po prvih pet pritisaka (zbroj 1)
-const QUAKE = [0.14, 0.14, 0.16, 0.10, 0.22, 0.40];   // jačina potresa po pritisku; šesti (MUO) najjači
+const FRAC = [0.2, 0.2, 0.2, 0.4];                 // udio ŠPUD zone po prva četiri pritiska (zbroj 1): ŠPUD je potpun prije zadnjeg rušenja
+const QUAKE = [0.14, 0.14, 0.16, 0.22, 0.40];     // jačina potresa po pritisku; zadnji (rušenje) najjači
 let pavGrowT0 = 0, pavPos = [], pavSc = [], pavDelay = [];
 let shellIM = null, shellN = 0, shellPos = null, shellOf = null, shellT0 = null, shellDone = null, shellDelay = null;   // vanjska ljuska od kocaka
 let poolCount = 0, pavIM = null, pavRevealAt = 0, pavMats = [], wallIM = null, pavSwirlAt = 0, pavShown = false, pavCenter = null, floorB = 0, dfl = null;
 const PLANE = FLOOR;                              // imaginarna ravnina: na nju sjeda paviljon (donji rub najniže kocke)
-const HOP_T = 1.8, LAUNCH_T = 1.4, SHOOT_G = 3.0;   // prva dva pritiska: odskok pa pad na pod; treći i četvrti: lansiranje u zrak
-const SINK_T = 1.1, SINK_D = 0.7;               // šesto rušenje (MUO): prvo se spušta, pa se rasprši   // dstart: kad kocka kreće (Infinity = još u zidu/modelu)
+const HOP_T = 1.8, LAUNCH_T = 1.4, SHOOT_G = 3.0, FALL_T = 1.3;   // prva dva pritiska: odskok pa pad na pod; treći i četvrti: lansiranje u zrak
+const SINK_T = 1.1, SINK_D = 0.9;               // šesto rušenje (MUO): prvo se spušta, pa se rasprši   // dstart: kad kocka kreće (Infinity = još u zidu/modelu)
 let quakes = [];                                    // potresi: vrijeme i jačina
 function seededRandom(a) {               // fiksni niz brojeva: isti odabir kocaka za sve posjetitelje
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -429,6 +430,44 @@ function buildWall() {                              // zid na mjestu reza: MUO k
 }
 function smoothstep(x) { return x * x * (3 - 2 * x); }
 function quake(a) { quakes.push({ t: performance.now() / 1000, a }); }
+let floorKicks = [];                                 // dvoklik po kugli: podizanje poda (svaki klik je jedan udarac)
+function kickLift(now) {                             // zbroj podizanja poda u ovom trenutku: podigne se pa padne
+  let lift = 0;
+  for (let i = floorKicks.length - 1; i >= 0; i--) {
+    const f = floorKicks[i], age = now - f.t;
+    if (age > 3) { floorKicks.splice(i, 1); continue; }
+    lift += f.a * Math.exp(-age * 1.8) * Math.abs(Math.sin(age * 6));
+  }
+  return lift;
+}
+const SNOW_G = 0.4, INERT = 0.6;                   // INERT: koliko zakretanje kugle utječe na podignute kocke
+let wPrev = null, wPrevT = 0, wOm = [0, 0, 0];                                 // pahuljice padaju sporije od prave teže
+let dkick = null;                                    // pahuljice koje je dvoklik uzburkao: polove privlače, pa se vraćaju prema sredini
+let tapCount = 0;
+function extendCrack() {                             // nakon 30 udaraca pukotina se produlji za još jednu dužinu, od kraja glavne
+  const main = crackPaths[0], last = main[main.length - 1];
+  crackPaths.push(crackPath(last.t, last.p, last.a, 60, 0.02));
+  crackFrom = crackVerts;
+  crackGeo.dispose(); crackGlowGeo.dispose();
+  crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5);
+  crackVerts = crackGeo.attributes.position.count;
+  crackMesh.geometry = crackGeo; crackLight.geometry = crackGlowGeo;
+  crackT0 = performance.now();
+}
+function tapGlobe() {                                // dvoklik: jedan val; 30% pahulja i kocaka iz poda se podigne, svaka prema svojem polu
+  if (++tapCount === 30) extendCrack();
+  if (!dkick || dkick.length !== debrisCount) dkick = new Uint8Array(debrisCount);
+  for (let k = 0; k < debrisCount; k++) {
+    const mode = dmode[k];
+    if ((mode !== 4 && mode !== 5) || Math.random() >= 0.3) continue;   // val zahvati 30% preostalih kocaka i pahulja
+    const ix = k * 3, i6 = k * 6;
+    const py = dpos[ix + 1];                          // dpos je zadnji položaj kocke
+    dmode[k] = 4; dsnow[k] = 1; dkick[k] = 1;         // pod se pretvara u pahulje koje lete i vraćaju se prema sredini
+    const pole = py >= 0 ? 1 : -1;                    // svaka prema polu koji joj je bliži
+    dvel[ix] = (Math.random() - 0.5) * 0.6; dvel[ix + 1] = pole * (0.9 + Math.random() * 0.6); dvel[ix + 2] = (Math.random() - 0.5) * 0.6;
+  }
+}
+canvas.addEventListener('dblclick', () => { if (pressCount >= PRESSES && debrisIM) tapGlobe(); });
 function applyQuake(now) {
   if (pavRevealAt && now >= pavRevealAt && pavIM) { revealPavilion(); pavRevealAt = 0; }                          // potres: grupe se tresu i polako se smiruju
   let ox = 0, oy = 0, oz = 0;
@@ -465,9 +504,9 @@ function pressPahulje() {                           // svaki pritisak: potres i 
     crackT0 = performance.now(); crackMesh.visible = true; crackLight.visible = true;   // pukotina nastaje u trenutku rušenja škole
   }
   quake(QUAKE[pressCount]);
-  const mode = pressCount < 4 ? 1 : (pressCount < 5 ? 2 : 0);   // 1: odskok na pod; 2: lansiranje u zrak; 0: kruženje
+  const mode = pressCount < 3 ? 1 : (pressCount < 4 ? 2 : 0);   // 1: odskok na pod; 2: lansiranje u zrak; 0: kruženje
   pressCount++;
-  document.getElementById('mPah').textContent = Math.max(0, PRESSES - 1 - pressCount);   // odbrojavanje 5, 4, 3, 2, 1, 0
+  document.getElementById('mPah').textContent = Math.max(1, PRESSES - pressCount);   // odbrojavanje 5, 4, 3, 2, 1; zadnji pritisak je na 1
   for (let k = from; k < to; k++) {
     const c = debrisCells[k];
     const p = worldCentre(c.x, c.y, c.z, 1);
@@ -484,9 +523,12 @@ function pressPahulje() {                           // svaki pritisak: potres i 
     dstart[k] = now + Math.random() * 0.8;          // kocke se odvajaju u kratkom roku nakon potresa
     dsink[k] = sinkOn;
     dmode[k] = mode;
-    if (mode === 2 && Math.random() < 0.7) dmode[k] = 1;   // peti klik: oko 30% se baca u zrak, ostatak padne na pod
+    if (mode === 2) { dmode[k] = Math.random() < 0.3 ? 8 : 0; }   // raspad: 30% pada kroz pod u donji dio kugle, 70% lebdi oko modela
     const hl = Math.hypot(p.x, p.z) || 1;            // smjer od sredine prema van
-    dmv.set([p.x / hl * (0.3 + Math.random() * 0.3), 1.5 + Math.random() * 0.5, p.z / hl * (0.3 + Math.random() * 0.3)], k * 3);
+    if (dmode[k] === 8) {                            // cilj: točka ispod ravnine, unutar donje polovice kugle
+      let x, y, z; do { x = Math.random() * 2 - 1; y = -Math.random(); z = Math.random() * 2 - 1; } while (x * x + y * y + z * z > 1 || y > -0.15);
+      dmv.set([x * RIM * 0.85, y * RIM * 0.85, z * RIM * 0.85], k * 3);
+    } else dmv.set([p.x / hl * (0.3 + Math.random() * 0.3), 1.5 + Math.random() * 0.5, p.z / hl * (0.3 + Math.random() * 0.3)], k * 3);
   }
   if (sinkOn) {                                     // šesti klik: 5% ostaje pahuljice, ostale kocke čine čvrst pod
     const free = [];
@@ -496,7 +538,7 @@ function pressPahulje() {                           // svaki pritisak: potres i 
     }
     for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
     const tS = now + 4.5;                           // gradnja počinje u trenutku kad se pahuljice skupe i krenu u vrtlog
-    pavRevealAt = tS;                               // paviljon se gradi odmah nakon vrtloga
+    pavRevealAt = tS - 0.1;                         // paviljon se gradi koju stotinku prije kraja vrtloga
     buildFloor(free);                               // sve slobodne kocke čine pod
   }
 }
@@ -524,7 +566,9 @@ function stepDebris(dt) {
   if (!debrisIM) return;
   const now = performance.now() / 1000;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-  const k2 = U * 0.98;
+  const k2 = U * 0.98, liftNow = kickLift(now);
+  if (wPrev) { const dtw = Math.max(1e-3, now - wPrevT); wOm = [0, 1, 2].map(i => (world.rotation[['x', 'y', 'z'][i]] - wPrev[i]) / dtw); }   // brzina zakretanja kugle
+  wPrev = [world.rotation.x, world.rotation.y, world.rotation.z]; wPrevT = now;
   for (let k = 0; k < debrisCount; k++) {
     if (dstart[k] > now) continue;                  // još nije krenula
     if (!dgone[k]) { dgone[k] = 1; removeModel(debrisCells[k]); }   // tek sada nestaje iz zida
@@ -536,9 +580,13 @@ function stepDebris(dt) {
       if (!dsnow[k]) { dsnow[k] = 1; dvel[ix] = 0; dvel[ix + 1] = 0.2; dvel[ix + 2] = 0; }
       const dtt = Math.min(dt, 0.05), phs = dpar[i6 + 2];
       dvel[ix]     += (Math.sin(now * 0.9 + phs) * 0.12 - DRAG * dvel[ix]) * dtt;
-      dvel[ix + 1] += (gl.y - DRAG * dvel[ix + 1]) * dtt;
-      dvel[ix] += gl.x * dtt; dvel[ix + 2] += gl.z * dtt;
+      dvel[ix + 1] += ((dkick && dkick[k] ? -0.9 * dpos[ix + 1] : gl.y * SNOW_G) - DRAG * dvel[ix + 1]) * dtt;   // uzburkane se vraćaju prema sredini kugle
+      dvel[ix] += gl.x * SNOW_G * dtt; dvel[ix + 2] += gl.z * SNOW_G * dtt;
       dvel[ix + 2] += (Math.cos(now * 0.7 + phs) * 0.12 - DRAG * dvel[ix + 2]) * dtt;
+      if (dkick && dkick[k]) {                      // podignute kocke osjete zakretanje kugle: zaostaju za njom (tromost)
+        const rx = dpos[ix], ry = dpos[ix + 1], rz = dpos[ix + 2], f = INERT * dtt;
+        dvel[ix] -= (wOm[1] * rz - wOm[2] * ry) * f; dvel[ix + 1] -= (wOm[2] * rx - wOm[0] * rz) * f; dvel[ix + 2] -= (wOm[0] * ry - wOm[1] * rx) * f;
+      }
       dpos[ix] += dvel[ix] * dtt; dpos[ix + 1] += dvel[ix + 1] * dtt; dpos[ix + 2] += dvel[ix + 2] * dtt;
       const r2 = dpos[ix] ** 2 + dpos[ix + 1] ** 2 + dpos[ix + 2] ** 2;
       if (r2 > RIM * RIM) {                          // odbij se od stijenke kugle
@@ -561,10 +609,10 @@ function stepDebris(dt) {
       p.set(dvel[ix], dvel[ix + 1] * (1 - t * t) + dfl[ix + 1] * t * t, dvel[ix + 2]);
     } else if (mode === 5 && now > pavSwirlAt) {      // ostale kocke padnu ravno dolje i čine čvrst pod
       if (dsnow[k] !== 2) { dsnow[k] = 2; dvel.set([dpos[ix], dpos[ix + 1], dpos[ix + 2]], ix); }   // polazni položaj
-      const t5 = Math.min(1, Math.max(0, (now - pavSwirlAt - 0.8 * ((k * 0.618034) % 1)) / 1.1)), wx = smoothstep(t5), fall = t5 * t5, dip = 0.035 * Math.sin(Math.PI * t5);
+      const t5 = Math.min(1, Math.max(0, (now - pavSwirlAt) / 2.4)), wx = 1 - (1 - t5) * (1 - t5), fall = wx, dip = 0.035 * Math.sin(Math.PI * t5);   // bez zastoja: kreće odmah, bez nasumične pauze
       const rr = Math.hypot(dfl[ix], dfl[ix + 2]), a = Math.atan2(dfl[ix + 2], dfl[ix]) + dmv[ix + 1] * Math.max(0, now - pavSwirlAt - 1.5);
       const tx = rr * Math.cos(a), tz = rr * Math.sin(a);   // pod se polako okreće, kao prije
-      p.set(dvel[ix] * (1 - wx) + tx * wx, dvel[ix + 1] + (dfl[ix + 1] - dvel[ix + 1]) * fall - dip, dvel[ix + 2] * (1 - wx) + tz * wx);   // pada i na kraju utone u plohu
+      p.set(dvel[ix] * (1 - wx) + tx * wx, dvel[ix + 1] + (dfl[ix + 1] - dvel[ix + 1]) * fall - dip + liftNow * (((k * 0.618034) % 1) < 0.5 ? 1 : -1) * (wx > 0.99 ? 1 : 0), dvel[ix + 2] * (1 - wx) + tz * wx);   // pada i na kraju utone u plohu
     } else if (mode === 7) {                          // kocka iz vrtloga odleti na svoje mjesto u ljusci i ostane
       const ts = shellT0[k], j = shellOf[k];
       if (now < ts) {
@@ -586,16 +634,27 @@ function stepDebris(dt) {
       const hj = (k * 0.618034) % 1, hk = (k * 0.414214) % 1, hb = (k * 0.732051) % 1;   // nasumični pomak i odskok po kocki
       const jx = (hj - 0.5) * 0.3 * sm, jz = (hk - 0.5) * 0.3 * sm, amp = 0.04 + 0.06 * hb;
       p.set(sx + sx / hl * 0.12 * sm + jx, yF + (sy - yF) * e2 * e2 + amp * Math.sin(Math.PI * u) + 0.03 * e2 * Math.abs(Math.sin(4 * Math.PI * u)), sz + sz / hl * 0.12 * sm + jz);
+    } else if (mode === 8) {                          // kroz pod: pada, prođe kroz ravninu i ispuni donji dio kugle
+      const u = Math.min(1, tt / FALL_T), e = u * u, tx = dmv[ix], ty = dmv[ix + 1], tz = dmv[ix + 2];
+      if (u < 1) p.set(sx + (tx - sx) * e, sy + (ty - sy) * e, sz + (tz - sz) * e);
+      else {                                          // dolje ne miruje: polako kruži oko osi kugle, ostaje u donjoj polovici
+        const ang = (0.3 + 0.4 * ((k * 0.618) % 1)) * (tt - FALL_T), c = Math.cos(ang), s2 = Math.sin(ang);
+        p.set(tx * c + tz * s2, ty, -tx * s2 + tz * c);
+      }
     } else if (mode === 2) {                          // treći i četvrti: lansiraju se u zrak, pa se vraćaju u kruženje
       const t = Math.min(tt, LAUNCH_T), vx = dmv[ix], vy = dmv[ix + 1], vz = dmv[ix + 2];
       const ex = sx + vx * t, ey = sy + vy * t - 0.5 * SHOOT_G * t * t, ez = sz + vz * t;
       const s = smoothstep(Math.min(1, Math.max(0, tt - LAUNCH_T) / 2.5));
       p.set(ex * (1 - s) + ox * s, ey * (1 - s) + oy * s, ez * (1 - s) + oz * s);
     } else {                                          // kruženje (zadnji ŠPUD dio i MUO); 80% poslije vrtlog ispod paviljona
-      let bt = tt, py = sy;
-      if (dsink[k]) { py -= SINK_D * smoothstep(Math.min(1, tt / SINK_T)); bt = Math.max(0, tt - SINK_T); }   // urušavanje: prvo prema dolje
+      let bt = tt, px = sx, py = sy, pz = sz;
+      if (dsink[k]) {                               // urušavanje: kocke se rasprše od središta prema van, pa se vrate u kruženje
+        const e = smoothstep(Math.min(1, tt / SINK_T)), rl = Math.hypot(sx, sy, sz) || 1;
+        const nr = Math.min(RIM * 0.95, rl + SINK_D * e) / rl;
+        px = sx * nr; py = sy * nr; pz = sz * nr; bt = Math.max(0, tt - SINK_T);
+      }
       const s = smoothstep(Math.min(1, bt / 2.5));
-      let bx = sx * (1 - s) + ox * s, by = py * (1 - s) + oy * s, bz = sz * (1 - s) + oz * s;
+      let bx = px * (1 - s) + ox * s, by = py * (1 - s) + oy * s, bz = pz * (1 - s) + oz * s;
       if (mode === 3 && now > pavSwirlAt) {           // donja polovica kugle: kruže ispod ekvatora
         const w = smoothstep(Math.min(1, (now - pavSwirlAt) / 2.4)), ang = dmv[ix + 2] + 0.6 * (now - pavSwirlAt);   // jedan smjer i jedna brzina za sve kocke
         const ring = Math.floor(((k * 0.7548776662) % 1) * 3), hh = -RIM * [0.35, 0.6, 0.85][ring];               // tri ravna prstena ispod ekvatora
@@ -898,7 +957,7 @@ let last = performance.now(), time = 0;
   }
   if (crackMesh.visible) {                          // pukotina raste za oko 0,6 s
     const kc = Math.min(1, (now - crackT0) / 600);
-    const cnt = Math.floor(crackVerts * kc / 3) * 3;
+    const cnt = Math.floor((crackFrom + (crackVerts - crackFrom) * kc) / 3) * 3;
     crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
   }
   if (spinAnim) {
