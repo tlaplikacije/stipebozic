@@ -60,7 +60,7 @@
 <div id="loading">Učitavam…</div>
 <div id="bar">
   <button id="mPah" class="on">6</button>
-  <button id="flip" hidden title="Zakreni kuglu za 180°">Kineski paviljon</button>
+  <button id="flip" hidden title="Zakreni kuglu za 180°">Kajzerica</button>
   <button id="mGrad">Dodaj</button>
   <button id="mBris">Briši</button>
   <button id="mBoj">Boji</button>
@@ -76,7 +76,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.42 · 17. 12. 2026.</p>
+  <p>Verzija 1.44 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -414,6 +414,12 @@ function buildFloor(list) {                         // pod: čvrsta ploha od slu
   });
 }
 function stepDebris(dt) {
+  // snijeg prati ekran, a ne kuglu: teža je uvijek prema dolje na ekranu, pa se u lokalnom prostoru kugle mijenja smjer
+  const qi = world.quaternion.clone().invert();
+  const gl = new THREE.Vector3(0, GRAV, 0).applyQuaternion(qi);   // gravitacija u lokalnom prostoru kugle
+  const uL = new THREE.Vector3(0, 1, 0).applyQuaternion(qi);      // ekranski "gore" u lokalnom prostoru kugle
+  const axV = Math.abs(uL.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+  const e1 = new THREE.Vector3().crossVectors(uL, axV).normalize(), e2 = new THREE.Vector3().crossVectors(uL, e1);
   if (!debrisIM) return;
   const now = performance.now() / 1000;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
@@ -429,7 +435,8 @@ function stepDebris(dt) {
       if (!dsnow[k]) { dsnow[k] = 1; dvel[ix] = 0; dvel[ix + 1] = 0.2; dvel[ix + 2] = 0; }
       const dtt = Math.min(dt, 0.05), phs = dpar[i6 + 2];
       dvel[ix]     += (Math.sin(now * 0.9 + phs) * 0.12 - DRAG * dvel[ix]) * dtt;
-      dvel[ix + 1] += (GRAV - DRAG * dvel[ix + 1]) * dtt;
+      dvel[ix + 1] += (gl.y - DRAG * dvel[ix + 1]) * dtt;
+      dvel[ix] += gl.x * dtt; dvel[ix + 2] += gl.z * dtt;
       dvel[ix + 2] += (Math.cos(now * 0.7 + phs) * 0.12 - DRAG * dvel[ix + 2]) * dtt;
       dpos[ix] += dvel[ix] * dtt; dpos[ix + 1] += dvel[ix + 1] * dtt; dpos[ix + 2] += dvel[ix + 2] * dtt;
       const r2 = dpos[ix] ** 2 + dpos[ix + 1] ** 2 + dpos[ix + 2] ** 2;
@@ -439,9 +446,12 @@ function stepDebris(dt) {
         const vn = dvel[ix] * nx + dvel[ix + 1] * ny + dvel[ix + 2] * nz;
         if (vn > 0) { dvel[ix] -= 1.6 * vn * nx; dvel[ix + 1] -= 1.6 * vn * ny; dvel[ix + 2] -= 1.6 * vn * nz; }
       }
-      if (dpos[ix + 1] < -RIM * 0.9) {               // pala na dno: vraća se gore
-        const y = RIM * (0.1 + 0.85 * Math.random()), rr = Math.sqrt(RIM * RIM - y * y) * 0.95 * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;   // ravnomjerno po gornjem dijelu kugle
-        dpos.set([Math.cos(a) * rr, y, Math.sin(a) * rr], ix); dvel.set([0, 0, 0], ix);
+      const dotUp = dpos[ix] * uL.x + dpos[ix + 1] * uL.y + dpos[ix + 2] * uL.z;
+      if (dotUp < -RIM * 0.9) {                      // pala pri dnu ekrana: vraća se pri vrhu ekrana, unutar kugle
+        const hh = RIM * (0.1 + 0.85 * Math.random()), rr = Math.sqrt(RIM * RIM - hh * hh) * 0.95 * Math.sqrt(Math.random()), a2 = Math.random() * Math.PI * 2;
+        const cx2 = Math.cos(a2) * rr, sx2 = Math.sin(a2) * rr;
+        dpos[ix] = uL.x * hh + e1.x * cx2 + e2.x * sx2; dpos[ix + 1] = uL.y * hh + e1.y * cx2 + e2.y * sx2; dpos[ix + 2] = uL.z * hh + e1.z * cx2 + e2.z * sx2;
+        dvel[ix] = 0; dvel[ix + 1] = 0; dvel[ix + 2] = 0;
       }
       p.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]);
     } else if (mode === 6 && now > dmv[ix]) {         // MUO: pada ravno dolje na hrpu
@@ -754,7 +764,7 @@ let last = performance.now(), time = 0;
     if (k >= 1) spinAnim = null;
   }
   if (pavShown) {
-    const lbl = Math.cos(world.rotation.x) >= 0 ? 'Kineski paviljon' : 'Kajzerica';
+    const lbl = Math.cos(world.rotation.x) >= 0 ? 'Kajzerica' : 'Kineski paviljon';   // natpis pokazuje što će gumb prikazati
     if (flipBtn.textContent !== lbl) flipBtn.textContent = lbl;
   }
   controls.update(); step(dt, time); applyQuake(now / 1000);
