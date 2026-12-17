@@ -75,7 +75,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.29 · 17. 12. 2026.</p>
+  <p>Verzija 1.30 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -231,7 +231,7 @@ const PRESSES = 6;                                  // broj pritisaka na Pahulje
 let dbas, dpar, dpos, dvel, drot, dspin, dsign, dstart, dgone, dsink, dmode, dmv, dsnow;
 const FRAC = [0.2, 0.2, 0.2, 0.15, 0.25];       // udio ŠPUD zone po prvih pet pritisaka (zbroj 1)
 const QUAKE = [0.14, 0.14, 0.16, 0.10, 0.22, 0.40];   // jačina potresa po pritisku; šesti (MUO) najjači
-let poolCount = 0, pavIM = null, pavRevealAt = 0, pavMats = [], wallIM = null, pavSwirlAt = 0, pavShown = false, pavCenter = null, floorB = 0;
+let poolCount = 0, pavIM = null, pavRevealAt = 0, pavMats = [], wallIM = null, pavSwirlAt = 0, pavShown = false, pavCenter = null, floorB = 0, dfl = null;
 const PLANE = -12 * U;                              // imaginarna ravnina: na nju sjeda paviljon (donji rub najniže kocke)
 const HOP_T = 1.8, LAUNCH_T = 1.4, SHOOT_G = 3.0;   // prva dva pritiska: odskok pa pad na pod; treći i četvrti: lansiranje u zrak
 const SINK_T = 1.1, SINK_D = 0.7;               // šesto rušenje (MUO): prvo se spušta, pa se rasprši   // dstart: kad kocka kreće (Infinity = još u zidu/modelu)
@@ -383,10 +383,27 @@ function pressPahulje() {                           // svaki pritisak: potres i 
     const hl = Math.hypot(p.x, p.z) || 1;            // smjer od sredine prema van
     dmv.set([p.x / hl * (0.3 + Math.random() * 0.3), 1.5 + Math.random() * 0.5, p.z / hl * (0.3 + Math.random() * 0.3)], k * 3);
   }
-  if (sinkOn) for (let k = 0; k < debrisCount; k++) {   // šesti klik: 5% svih kocaka postaje pahuljice, ostale kruže ispod ekvatora
-    dmode[k] = Math.random() < 0.05 ? 4 : 3;
-    dmv.set([Math.random(), (0.6 + Math.random() * 0.8) * (Math.random() < 0.5 ? -1 : 1), Math.random() * 6.28], k * 3);
+  if (sinkOn) {                                     // šesti klik: 5% svih kocaka ostaje pahuljice, ostale padnu i čine čvrst pod
+    const free = [];
+    for (let k = 0; k < debrisCount; k++) {
+      if (Math.random() < 0.05) dmode[k] = 4; else { dmode[k] = 5; free.push(k); }
+    }
+    dfl = new Float32Array(debrisCount * 3);
+    buildFloor(free);
   }
+}
+function buildFloor(list) {                         // pod: čvrsta ploha od slučajno raspoređenih kocaka, na ravnini paviljona
+  const s = U * 0.98, rf = Math.sqrt(RIM * RIM - PLANE * PLANE) * 0.97, n = Math.ceil(rf / s), slots = [];
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const x = i * s, z = j * s, r2 = x * x + z * z;
+    if (r2 <= rf * rf) slots.push([x, z, r2]);
+  }
+  slots.sort((a, b) => a[2] - b[2]);                 // središte prvo, pa prema rubu
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  list.forEach((k, idx) => {
+    const sl = slots[idx % slots.length], layer = Math.floor(idx / slots.length), ix = k * 3;
+    dfl[ix] = sl[0]; dfl[ix + 1] = PLANE - s / 2 - layer * s; dfl[ix + 2] = sl[1];
+  });
 }
 function stepDebris(dt) {
   if (!debrisIM) return;
@@ -419,6 +436,10 @@ function stepDebris(dt) {
         dpos.set([Math.cos(a) * rr, y, Math.sin(a) * rr], ix); dvel.set([0, 0, 0], ix);
       }
       p.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]);
+    } else if (mode === 5 && now > pavSwirlAt) {      // ostale kocke padnu ravno dolje i čine čvrst pod
+      if (dsnow[k] !== 2) { dsnow[k] = 2; dvel.set([dpos[ix], dpos[ix + 1], dpos[ix + 2]], ix); }   // polazni položaj
+      const t = Math.min(1, (now - pavSwirlAt) / 1.5), w = smoothstep(t), arc = 0.15 * Math.sin(Math.PI * t);
+      p.set(dvel[ix] * (1 - w) + dfl[ix] * w, dvel[ix + 1] * (1 - w) + dfl[ix + 1] * w + arc, dvel[ix + 2] * (1 - w) + dfl[ix + 2] * w);
     } else if (mode === 1) {                          // prva dva: kratki odskok od ŠPUD-a, pa padne na pod
       const u = Math.min(1, tt / HOP_T), e2 = 1 - u, yF = floorB + k2 / 2, hl = Math.hypot(sx, sz) || 1, sm = smoothstep(u);
       p.set(sx + sx / hl * 0.12 * sm, yF + (sy - yF) * e2 * e2 + 0.1 * Math.sin(Math.PI * u) + 0.03 * e2 * Math.abs(Math.sin(4 * Math.PI * u)), sz + sz / hl * 0.12 * sm);
