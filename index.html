@@ -75,7 +75,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.28 · 17. 12. 2026.</p>
+  <p>Verzija 1.29 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -288,22 +288,22 @@ function buildPavilionCells() {                     // kineski paviljon: kvadri 
   return [...map.values()];
 }
 function initPavilion() {                           // paviljon je sakriven dok se MUO ne sruši
-  const cells = buildPavilionCells();
-  pavIM = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ roughness: 0.9 }), cells.length);
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0), k2 = U * 0.98;
+  // kvadri točno kao u modelu: jedna instanca po kvadru, skalirana na njegove mjere (bez zaokruživanja na kocke)
+  pavIM = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ roughness: 0.9 }), PAV.length);
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0), ident = new THREE.Quaternion();
+  let vs = 0, cx = 0, cz = 0;                        // težište po volumenu, da paviljon bude u sredini kugle
+  PAV.forEach(([x0, x1, y0, y1, z0, z1]) => { const v = (x1 - x0) * (y1 - y0) * (z1 - z0); vs += v; cx += v * (x0 + x1) / 2; cz += v * (z0 + z1) / 2; });
+  cx /= vs; cz /= vs;
   pavMats = [];
-  cells.forEach((c, i) => {
-    const p = worldCentre(c.x, c.z + 3, c.y - 12, 1);   // središnje postavljen u kugli
-    pavMats[i] = new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(k2, k2, k2));
-    pavIM.setColorAt(i, new THREE.Color(c.col));
+  PAV.forEach(([x0, x1, y0, y1, z0, z1, col], i) => {
+    const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+    const p = new THREE.Vector3(((x0 + x1) / 2 - cx) * U, FLOOR + (y0 - 12) * U + h * U / 2, -((z0 + z1) / 2 - cz) * U);
+    pavMats[i] = new THREE.Matrix4().compose(p, ident, new THREE.Vector3(w * U, h * U, d * U));
+    pavIM.setColorAt(i, new THREE.Color(col));
     pavIM.setMatrixAt(i, zero);
   });
   pavIM.instanceColor.needsUpdate = true;
   ghostGroup.add(pavIM);
-  pavCenter = new THREE.Vector3();                   // središte mase paviljona (tlocrt): pomakni ga u središte kugle
-  pavMats.forEach(m => pavCenter.add(new THREE.Vector3(m.elements[12], m.elements[13], m.elements[14])));
-  pavCenter.divideScalar(pavMats.length);
-  pavMats.forEach(m => { m.elements[12] -= pavCenter.x; m.elements[14] -= pavCenter.z; });   // visina ostaje, tlocrt u sredini
 }
 function revealPavilion() {
   for (let i = 0; i < pavMats.length; i++) pavIM.setMatrixAt(i, pavMats[i]);
