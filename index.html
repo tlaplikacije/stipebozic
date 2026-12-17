@@ -76,7 +76,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.44 · 17. 12. 2026.</p>
+  <p>Verzija 1.48 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -138,6 +138,56 @@ const glass = new THREE.Mesh(
   new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.2, depthWrite: false, clearcoat: 0.6, envMapIntensity: 1.0 })
 );
 globe.add(glass);
+
+// pukotina na staklu: prava pukotina = uska tamna pukotina u staklu, s tankim svijetlim rubom koji hvata svjetlo
+const crackPaths = [];
+function crackPath(t, p, a, n, w0) {                // nazubljena šetnja po sferi; w = širina pukotine, tanji prema kraju
+  const path = [{ t, p, a, w: w0 }];
+  for (let i = 0; i < n; i++) {
+    a += (Math.random() - 0.5) * 0.7;
+    t = Math.min(Math.PI - 0.05, Math.max(0.05, t + Math.cos(a) * 0.04));
+    p += Math.sin(a) * 0.04 / Math.max(0.25, Math.sin(t));
+    path.push({ t, p, a, w: w0 * (1 - 0.6 * (i + 1) / n) });
+  }
+  return path;
+}
+function crackRibbon(rs, widthScale) {               // trake pukotine na polumjeru R*rs; svaka trka ima svoju širinu
+  const verts = [];
+  for (const path of crackPaths) {
+    const P = path.map(q => { const r = R * rs; return new THREE.Vector3(r * Math.sin(q.t) * Math.cos(q.p), r * Math.cos(q.t), r * Math.sin(q.t) * Math.sin(q.p)); });
+    const L = [], Rr = [];
+    for (let i = 0; i < P.length; i++) {
+      const prev = P[Math.max(0, i - 1)], next = P[Math.min(P.length - 1, i + 1)];
+      const T = new THREE.Vector3().subVectors(next, prev).normalize();
+      const N = P[i].clone().normalize();
+      const S = new THREE.Vector3().crossVectors(N, T).normalize().multiplyScalar(path[i].w * widthScale / 2);
+      L.push(P[i].clone().add(S)); Rr.push(P[i].clone().sub(S));
+    }
+    for (let i = 0; i < P.length - 1; i++) {
+      verts.push(L[i].x, L[i].y, L[i].z, L[i + 1].x, L[i + 1].y, L[i + 1].z, Rr[i].x, Rr[i].y, Rr[i].z);
+      verts.push(Rr[i].x, Rr[i].y, Rr[i].z, L[i + 1].x, L[i + 1].y, L[i + 1].z, Rr[i + 1].x, Rr[i + 1].y, Rr[i + 1].z);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  return geo;
+}
+{
+  const t0 = 0.6 + Math.random() * 0.5, p0 = Math.random() * Math.PI * 2;   // svaki put drugo mjesto početka
+  const main = crackPath(t0, p0, 0.6 + (Math.random() - 0.5) * 0.4, 60, 0.02);
+  crackPaths.push(main);
+  for (const k of [22, 42]) {                        // dvije kratke grane, odvojene od glavne pukotine
+    const side = Math.random() < 0.5 ? -1 : 1;
+    crackPaths.push(crackPath(main[k].t, main[k].p, main[k].a + side * (1.0 + Math.random() * 0.3), 8, 0.01));
+  }
+}
+const crackGeo = crackRibbon(1.004, 1.0), crackGlowGeo = crackRibbon(1.001, 1.5);
+const crackVerts = crackGeo.attributes.position.count;
+const crackMesh = new THREE.Mesh(crackGeo, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35, side: THREE.DoubleSide }));
+const crackLight = new THREE.Mesh(crackGlowGeo, new THREE.MeshStandardMaterial({ color: 0xe8f0f4, emissive: 0x9fb4bf, emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+crackMesh.visible = false; crackLight.visible = false; crackGeo.setDrawRange(0, 0); crackGlowGeo.setDrawRange(0, 0);
+globe.add(crackMesh); globe.add(crackLight);
+let crackT0 = 0;
 
 // ---------- materijali i kocke ----------
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -315,6 +365,7 @@ function revealPavilion() {
   pavIM.instanceMatrix.needsUpdate = true;
   pavShown = true;
   flipBtn.hidden = false;
+  crackT0 = performance.now(); crackMesh.visible = true; crackLight.visible = true;
 }
 function buildWall() {                              // zid na mjestu reza: MUO kocke uz oštećeni dio odmah su žute
   const key = (x, y, z) => x + ',' + y + ',' + z, at = new Map();
@@ -758,6 +809,11 @@ canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointerca
 let last = performance.now(), time = 0;
 (function loop() {
   const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
+  if (crackMesh.visible) {                          // pukotina raste za oko 0,6 s
+    const kc = Math.min(1, (now - crackT0) / 600);
+    const cnt = Math.floor(crackVerts * kc / 3) * 3;
+    crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
+  }
   if (spinAnim) {
     const k = Math.min(1, (now - spinAnim.t0) / spinAnim.dur), e = k * k * (3 - 2 * k);
     world.rotation[spinAnim.ax] = spinAnim.a0 + (spinAnim.a1 - spinAnim.a0) * e;
