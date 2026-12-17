@@ -82,7 +82,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.89 · 17. 12. 2026.</p>
+  <p>Verzija 1.98 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -440,13 +440,30 @@ function kickLift(now) {                             // zbroj podizanja poda u o
   }
   return lift;
 }
-const SNOW_G = 0.4, INERT = 0.6;                   // INERT: koliko zakretanje kugle utječe na podignute kocke
+const SNOW_G = 0.4, INERT = 0.6;
+const SPEED_BY = { '#ebb92e': 1.0, '#dca626': 0.9, '#f0e9d9': 0.22, '#27343b': 1.3, '#9fc3dc': 0.2, '#8b4433': 1.1, '#8e897d': 0.8, '#4b3324': 1.2 };   // faktor brzine padanja po boji                   // INERT: koliko zakretanje kugle utječe na podignute kocke
 let wPrev = null, wPrevT = 0, wOm = [0, 0, 0];                                 // pahuljice padaju sporije od prave teže
 let dkick = null;                                    // pahuljice koje je dvoklik uzburkao: polove privlače, pa se vraćaju prema sredini
-let tapCount = 0;
+let tapCount = 0, crackTip = null, lastStir = 0, lastShake = 0, cPrev = null, cPrevT = 0, omTot = [0, 0, 0];   // omTot: okretanje kugle u odnosu na gledatelja (prst ili gumb)
+let roofMap = null, dsettle = null, dsettleT = null;   // snijeg na zgradama: visina krova paviljona (gore) i kajzerice (dolje) po stupcu od 1 m
+function buildRoofMap() {
+  roofMap = new Map();
+  for (let i = 0; i < pavPos.length; i++) {
+    const p = pavPos[i], s = pavSc[i], up = p.y >= FLOOR;
+    const lv = up ? p.y + s.y / 2 : p.y - s.y / 2;  // gornja ploha paviljona ili donja ploha kajzerice
+    const x0 = Math.floor((p.x - s.x / 2) / U), x1 = Math.ceil((p.x + s.x / 2) / U) - 1;
+    const z0 = Math.floor((p.z - s.z / 2) / U), z1 = Math.ceil((p.z + s.z / 2) / U) - 1;
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const key = x + ',' + z, o = roofMap.get(key) || { t: -Infinity, b: Infinity };
+      if (up) o.t = Math.max(o.t, lv); else o.b = Math.min(o.b, lv);
+      roofMap.set(key, o);
+    }
+  }
+}
+
 function extendCrack() {                             // nakon 30 udaraca pukotina se produlji za još jednu dužinu, od kraja glavne
-  const main = crackPaths[0], last = main[main.length - 1];
-  crackPaths.push(crackPath(last.t, last.p, last.a, 60, 0.02));
+  const tip = crackTip || crackPaths[0], last = tip[tip.length - 1];   // nastavlja se od vrha zadnjeg produljenja
+  crackTip = crackPath(last.t, last.p, last.a, 60, 0.02); crackPaths.push(crackTip);
   crackFrom = crackVerts;
   crackGeo.dispose(); crackGlowGeo.dispose();
   crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5);
@@ -455,7 +472,8 @@ function extendCrack() {                             // nakon 30 udaraca pukotin
   crackT0 = performance.now();
 }
 function tapGlobe() {                                // dvoklik: jedan val; 30% pahulja i kocaka iz poda se podigne, svaka prema svojem polu
-  if (++tapCount === 30) extendCrack();
+  lastStir = lastShake = performance.now() / 1000;
+  if (++tapCount === 30 || tapCount === 60 || tapCount === 90) extendCrack();   // pukotina se produlji nakon 30., 60. i 90. udarca
   if (!dkick || dkick.length !== debrisCount) dkick = new Uint8Array(debrisCount);
   for (let k = 0; k < debrisCount; k++) {
     const mode = dmode[k];
@@ -567,6 +585,19 @@ function stepDebris(dt) {
   const now = performance.now() / 1000;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   const k2 = U * 0.98, liftNow = kickLift(now);
+  {                                                 // okretanje kugle prstom (kamera oko kugle) ili gumbom: kutna brzina u prostoru kugle
+    const cd = camera.position.clone().sub(controls.target).normalize().applyQuaternion(world.quaternion.clone().invert());
+    if (cPrev) {
+      const dtc = Math.max(1e-3, now - cPrevT), cr = new THREE.Vector3().crossVectors(cPrev, cd).divideScalar(dtc);
+      omTot = omTot.map((v, i) => v * 0.7 + (-[cr.x, cr.y, cr.z][i]) * 0.3);   // kugla se prema gledatelju okreće suprotno od kamere
+    }
+    cPrev = cd; cPrevT = now;
+  }
+  const omMag = Math.hypot(omTot[0], omTot[1], omTot[2]);
+  if (omMag > 0.3) lastStir = now;                  // okretanje uzburka pahulje
+  if (omMag > 2) lastShake = now;                   // brzo zavrtanje podigne i snijeg s krova
+  if (pavShown && !pavGrowT0 && !roofMap && pavPos.length) { buildRoofMap(); dsettle = new Uint8Array(debrisCount); dsettleT = new Float32Array(debrisCount); }   // krovovi postoje tek kad je paviljon izgrađen
+  const calm = Math.exp(-(now - lastStir) / 4), idle = 1 - Math.exp(-(now - lastStir) / 8);   // calm: vrtlog se smiruje (~4 s); idle: kad se ništa ne dira, pahulje se šire po disku
   if (wPrev) { const dtw = Math.max(1e-3, now - wPrevT); wOm = [0, 1, 2].map(i => (world.rotation[['x', 'y', 'z'][i]] - wPrev[i]) / dtw); }   // brzina zakretanja kugle
   wPrev = [world.rotation.x, world.rotation.y, world.rotation.z]; wPrevT = now;
   for (let k = 0; k < debrisCount; k++) {
@@ -579,28 +610,41 @@ function stepDebris(dt) {
     if (mode === 4 && now > pavSwirlAt) {            // 5% kocaka: pahuljice, ista fizika kao pahulje
       if (!dsnow[k]) { dsnow[k] = 1; dvel[ix] = 0; dvel[ix + 1] = 0.2; dvel[ix + 2] = 0; }
       const dtt = Math.min(dt, 0.05), phs = dpar[i6 + 2];
-      dvel[ix]     += (Math.sin(now * 0.9 + phs) * 0.12 - DRAG * dvel[ix]) * dtt;
-      dvel[ix + 1] += ((dkick && dkick[k] ? -0.9 * dpos[ix + 1] : gl.y * SNOW_G) - DRAG * dvel[ix + 1]) * dtt;   // uzburkane se vraćaju prema sredini kugle
-      dvel[ix] += gl.x * SNOW_G * dtt; dvel[ix + 2] += gl.z * SNOW_G * dtt;
-      dvel[ix + 2] += (Math.cos(now * 0.7 + phs) * 0.12 - DRAG * dvel[ix + 2]) * dtt;
-      if (dkick && dkick[k]) {                      // podignute kocke osjete zakretanje kugle: zaostaju za njom (tromost)
-        const rx = dpos[ix], ry = dpos[ix + 1], rz = dpos[ix + 2], f = INERT * dtt;
-        dvel[ix] -= (wOm[1] * rz - wOm[2] * ry) * f; dvel[ix + 1] -= (wOm[2] * rx - wOm[0] * rz) * f; dvel[ix + 2] -= (wOm[0] * ry - wOm[1] * rx) * f;
+      const col = debrisCells[k].c, isLight = col === '#f0e9d9' || col === '#9fc3dc', fastLight = isLight && ((k * 0.3819660) % 1) < 0.3;   // 30% bijelih i plavih ne lebdi
+      const sf = fastLight ? 0.7 : (SPEED_BY[col] || 1);   // brzina padanja po boji; one koje ne lebde padaju malo brže
+      const light = isLight && !fastLight, sw = light ? 0.12 * (0.4 + calm * (1.1 + 3.5 * ((k * 0.7548777) % 1))) : 0.12;   // jako lebdenje samo nakon uzburkavanja, pa se smiri   // bijele i plave lebde: jače njihanje i kruženje
+      const yk = dpos[ix + 1], toward = Math.abs(yk) > 0.02 ? -Math.sign(yk) : -yk / 0.02;   // dvosmjerna teža: gornja polovica pada dolje, donja gore, prema podu u sredini
+      dvel[ix]     += (Math.sin(now * (light ? 0.5 : 0.9) + phs) * sw - DRAG * dvel[ix]) * dtt;
+      dvel[ix + 1] += ((dkick && dkick[k] ? -0.9 * yk * sf : toward * 0.16 * SNOW_G * sf) + (light ? Math.sin(now * 0.37 + phs * 3) * sw * 0.35 : 0) - DRAG * dvel[ix + 1]) * dtt;
+      dvel[ix + 2] += (Math.cos(now * (light ? 0.45 : 0.7) + phs) * sw - DRAG * dvel[ix + 2]) * dtt;
+      if (idle > 0.01) {                            // mirovanje: pahulje se polako raširuju i ravnomjerno popunjavaju disk u sredini kugle
+        const hx = dpos[ix], hz = dpos[ix + 2], rh = Math.hypot(hx, hz) || 1e-3, tr = RIM * 0.93 * Math.sqrt((k * 0.5698403) % 1);
+        const push = (tr - rh) * 0.08 * idle;
+        dvel[ix] += push * hx / rh * dtt; dvel[ix + 2] += push * hz / rh * dtt;
       }
+      {                                             // sve pahulje koje lete osjete okretanje kugle: zaostaju za njom (tromost)
+        const rx = dpos[ix], ry = dpos[ix + 1], rz = dpos[ix + 2], f = INERT * dtt;
+        dvel[ix] -= (omTot[1] * rz - omTot[2] * ry) * f; dvel[ix + 1] -= (omTot[2] * rx - omTot[0] * rz) * f; dvel[ix + 2] -= (omTot[0] * ry - omTot[1] * rx) * f;
+      }
+      if (dsettle && dsettle[k] && dsettleT[k] >= lastShake) { p.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]); dvel[ix] = 0; dvel[ix + 1] = 0; dvel[ix + 2] = 0; }   // leži na krovu dok se kugla ne uzburka
+      else {
+      if (dsettle) dsettle[k] = 0;
+      const yOld = dpos[ix + 1];
       dpos[ix] += dvel[ix] * dtt; dpos[ix + 1] += dvel[ix + 1] * dtt; dpos[ix + 2] += dvel[ix + 2] * dtt;
+      if (light && roofMap) {                       // bijele i plave lebdeće pahulje ostaju na krovu paviljona i na kajzerici
+        const o = roofMap.get(Math.floor(dpos[ix] / U) + ',' + Math.floor(dpos[ix + 2] / U)), hk = k2 / 2;
+        if (o) {
+          if (yOld >= o.t + hk - 0.002 && dpos[ix + 1] < o.t + hk) { dpos[ix + 1] = o.t + hk; dsettle[k] = 1; dsettleT[k] = now; }
+          else if (yOld <= o.b - hk + 0.002 && dpos[ix + 1] > o.b - hk) { dpos[ix + 1] = o.b - hk; dsettle[k] = 1; dsettleT[k] = now; }
+        }
+      }
+      }
       const r2 = dpos[ix] ** 2 + dpos[ix + 1] ** 2 + dpos[ix + 2] ** 2;
       if (r2 > RIM * RIM) {                          // odbij se od stijenke kugle
         const r = Math.sqrt(r2), nx = dpos[ix] / r, ny = dpos[ix + 1] / r, nz = dpos[ix + 2] / r;
         dpos[ix] = nx * RIM; dpos[ix + 1] = ny * RIM; dpos[ix + 2] = nz * RIM;
         const vn = dvel[ix] * nx + dvel[ix + 1] * ny + dvel[ix + 2] * nz;
         if (vn > 0) { dvel[ix] -= 1.6 * vn * nx; dvel[ix + 1] -= 1.6 * vn * ny; dvel[ix + 2] -= 1.6 * vn * nz; }
-      }
-      const dotUp = dpos[ix] * uL.x + dpos[ix + 1] * uL.y + dpos[ix + 2] * uL.z;
-      if (dotUp < -RIM * 0.9) {                      // pala pri dnu ekrana: vraća se pri vrhu ekrana, unutar kugle
-        const hh = RIM * (0.1 + 0.85 * Math.random()), rr = Math.sqrt(RIM * RIM - hh * hh) * 0.95 * Math.sqrt(Math.random()), a2 = Math.random() * Math.PI * 2;
-        const cx2 = Math.cos(a2) * rr, sx2 = Math.sin(a2) * rr;
-        dpos[ix] = uL.x * hh + e1.x * cx2 + e2.x * sx2; dpos[ix + 1] = uL.y * hh + e1.y * cx2 + e2.y * sx2; dpos[ix + 2] = uL.z * hh + e1.z * cx2 + e2.z * sx2;
-        dvel[ix] = 0; dvel[ix + 1] = 0; dvel[ix + 2] = 0;
       }
       p.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]);
     } else if (mode === 6 && now > dmv[ix]) {         // MUO: pada ravno dolje na hrpu
