@@ -82,7 +82,7 @@
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>spud bozic</h2>
-  <p>Verzija 1.98 · 17. 12. 2026.</p>
+  <p>Verzija 2.00 · 17. 12. 2026.</p>
   <p>Autor: Toni Lončar</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
@@ -445,6 +445,31 @@ const SPEED_BY = { '#ebb92e': 1.0, '#dca626': 0.9, '#f0e9d9': 0.22, '#27343b': 1
 let wPrev = null, wPrevT = 0, wOm = [0, 0, 0];                                 // pahuljice padaju sporije od prave teže
 let dkick = null;                                    // pahuljice koje je dvoklik uzburkao: polove privlače, pa se vraćaju prema sredini
 let tapCount = 0, crackTip = null, lastStir = 0, lastShake = 0, cPrev = null, cPrevT = 0, omTot = [0, 0, 0];   // omTot: okretanje kugle u odnosu na gledatelja (prst ili gumb)
+let balT = 0, dbalT = null;                          // ravnoteža: lebdeće bijele i plave pahulje pola gore, pola dolje
+function balanceLight(now) {
+  if (now - balT < 2) return; balT = now;
+  if (!dbalT || dbalT.length !== debrisCount) dbalT = new Float32Array(debrisCount).fill(-99);
+  const up = [], dn = [];
+  for (let k = 0; k < debrisCount; k++) {
+    if (dmode[k] !== 4) continue;
+    const c = debrisCells[k].c;
+    if (!(c === '#f0e9d9' || c === '#9fc3dc') || ((k * 0.3819660) % 1) < 0.3) continue;   // samo lebdeće bijele i plave
+    const y = dpos[k * 3 + 1] - FLOOR;
+    if (y > 0.02) up.push(k); else if (y < -0.02) dn.push(k);
+  }
+  const tot = up.length + dn.length, diff = up.length - dn.length;
+  if (tot < 20 || Math.abs(diff) < tot * 0.1) return;   // do 10% razlike je u redu
+  const from = diff > 0 ? up : dn, sgn = diff > 0 ? -1 : 1;
+  let n = Math.ceil(Math.abs(diff) / 2 * 0.5);        // pola viška prebaci odjednom, ostatak u sljedećim provjerama
+  from.sort((a, b) => Math.abs(dpos[a * 3 + 1]) - Math.abs(dpos[b * 3 + 1]));   // prvo one najbliže disku
+  for (const k of from) {
+    if (n <= 0) break;
+    if ((dsettle && dsettle[k]) || now - dbalT[k] < 10) continue;   // snijeg na krovu i nedavno prebačene ostaju
+    const ix = k * 3; dbalT[k] = now; n--;
+    if (dkick) dkick[k] = 0;
+    dvel[ix + 1] = sgn * (1.6 * Math.abs(dpos[ix + 1] - FLOOR) + 0.25 + Math.random() * 0.3);   // taman toliko da prolete kroz disk na drugu stranu
+  }
+}
 let roofMap = null, dsettle = null, dsettleT = null;   // snijeg na zgradama: visina krova paviljona (gore) i kajzerice (dolje) po stupcu od 1 m
 function buildRoofMap() {
   roofMap = new Map();
@@ -594,6 +619,7 @@ function stepDebris(dt) {
     cPrev = cd; cPrevT = now;
   }
   const omMag = Math.hypot(omTot[0], omTot[1], omTot[2]);
+  if (pressCount >= PRESSES) balanceLight(now);
   if (omMag > 0.3) lastStir = now;                  // okretanje uzburka pahulje
   if (omMag > 2) lastShake = now;                   // brzo zavrtanje podigne i snijeg s krova
   if (pavShown && !pavGrowT0 && !roofMap && pavPos.length) { buildRoofMap(); dsettle = new Uint8Array(debrisCount); dsettleT = new Float32Array(debrisCount); }   // krovovi postoje tek kad je paviljon izgrađen
@@ -631,11 +657,10 @@ function stepDebris(dt) {
       if (dsettle) dsettle[k] = 0;
       const yOld = dpos[ix + 1];
       dpos[ix] += dvel[ix] * dtt; dpos[ix + 1] += dvel[ix + 1] * dtt; dpos[ix + 2] += dvel[ix + 2] * dtt;
-      if (light && roofMap) {                       // bijele i plave lebdeće pahulje ostaju na krovu paviljona i na kajzerici
+      if (light && roofMap) {                       // bijele i plave lebdeće pahulje ostaju samo na krovu paviljona
         const o = roofMap.get(Math.floor(dpos[ix] / U) + ',' + Math.floor(dpos[ix + 2] / U)), hk = k2 / 2;
         if (o) {
-          if (yOld >= o.t + hk - 0.002 && dpos[ix + 1] < o.t + hk) { dpos[ix + 1] = o.t + hk; dsettle[k] = 1; dsettleT[k] = now; }
-          else if (yOld <= o.b - hk + 0.002 && dpos[ix + 1] > o.b - hk) { dpos[ix + 1] = o.b - hk; dsettle[k] = 1; dsettleT[k] = now; }
+          if (yOld >= o.t + hk - 0.002 && dpos[ix + 1] < o.t + hk) { dpos[ix + 1] = o.t + hk; dsettle[k] = 1; dsettleT[k] = now; }   // snijeg ostaje samo na paviljonu, ne na kajzerici
         }
       }
       }
