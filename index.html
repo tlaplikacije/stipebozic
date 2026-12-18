@@ -91,7 +91,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.46</p>
+  <p>Verzija 2.48</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
 </div></div>
@@ -138,7 +138,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.46';
+const APP_VER = '2.48';
 {                                                   // provjera nove verzije: dok je početni ekran, pročitaj najnoviju datoteku s mreže (mimo predmemorije); ako je novija, učitaj je
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d > 0; } return false; };
   let checking = false;
@@ -807,9 +807,9 @@ function loadSamples() {
   const dec = (s, set) => { try { const r = actx.decodeAudioData(b64buf(s), set, () => {}); if (r && r.then) r.then(set).catch(() => {}); } catch (e) {} };
   dec(SND_TAP, b => { tapBuf = b; }); dec(SND_BRK, b => { brkBuf = b; }); dec(SND_RUM, b => { rumBuf = b; }); dec(SND_LEGO, b => { legoBuf = b; }); dec(SND_BULB, b => { bulbBuf = b; });
 }
-function playBuf(buf, vol, rate = 1, t0 = 0, dur = 0, fade = 0.4) {   // dur > 0: svira samo početak snimke i utiša se
+function playBuf(buf, vol, rate = 1, t0 = 0, dur = 0, fade = 0.4, fadeIn = 0) {   // dur > 0: svira samo početak snimke i utiša se
   if (!actx || muted || !buf) return false;
-  const s = actx.createBufferSource(), g = actx.createGain(), t = actx.currentTime + t0; s.buffer = buf; s.playbackRate.value = rate; g.gain.setValueAtTime(vol, t);
+  const s = actx.createBufferSource(), g = actx.createGain(), t = actx.currentTime + t0; s.buffer = buf; s.playbackRate.value = rate; if (fadeIn > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + fadeIn); } else g.gain.setValueAtTime(vol, t);
   if (dur > 0) { g.gain.setValueAtTime(vol, t + dur); g.gain.setTargetAtTime(0, t + dur, fade / 3); }   // mekano utišavanje (eksponencijalno), bez naglog prekida
   s.connect(g); g.connect(master); s.start(t); if (dur > 0) s.stop(t + dur + fade * 1.3); return true;
 }
@@ -848,24 +848,24 @@ const sfx = {
     const v = Math.min(1, 0.35 + a * 1.6);
     sTone(0, 0.45, 'sine', 95, 38, 0.9 * v); sNoise(0, 0.35, 'lowpass', 400, 120, 0.7, 0.5 * v);
   },
-  collapse() {                                       // rušenje ŠPUD-a i MUO-a: cijeli snimljeni potres (oko 6 s)
-    if (playBuf(rumBuf, 1.0)) return;
+  collapse(fadeAt = 0) {                                       // rušenje ŠPUD-a i MUO-a: cijeli snimljeni potres (oko 6 s)
+    if (fadeAt > 0 ? playBuf(rumBuf, 1.0, 1, 0, fadeAt, 2.2) : playBuf(rumBuf, 1.0)) return;   // s fadeAt: potres se od tog trenutka postupno utišava i prelazi u gradnju
     sNoise(0, 2.8, 'lowpass', 260, 70, 0.8, 0.7, 0.08); sTone(0, 1.6, 'sine', 60, 30, 0.6, 0.02);
     for (let i = 0; i < 40; i++) { const t = 0.1 + Math.random() * 2.4; sNoise(t, 0.05 + Math.random() * 0.06, 'bandpass', 1500 + Math.random() * 2500, 1500 + Math.random() * 2500, 4, 0.12 + Math.random() * 0.15); }
   },
   crack(big = true) {                                // pucanje stakla: snimljeni zvuk (kod produljenja tiši i malo viši); bez snimke stari umjetni zvuk
-    if (playBuf(brkBuf, big ? 1.0 : 0.55, big ? 1 : 1.12)) return;
+    if (playBuf(brkBuf, big ? 1.15 : 0.63, big ? 1 : 1.12)) return;
     sNoise(0, big ? 0.25 : 0.12, 'highpass', 3000, 3000, 0.7, big ? 0.55 : 0.3, 0.001);
     const n = big ? 6 : 3;
     for (let i = 0; i < n; i++) sTone(0.01 + Math.random() * (big ? 0.35 : 0.15), 0.25 + Math.random() * 0.5, 'sine', 2200 + Math.random() * 3500, 2000 + Math.random() * 3000, big ? 0.12 : 0.08);
   },
   whoosh(t0, dur) { sNoise(t0, dur, 'bandpass', 250, 900, 1.2, 0.35, dur * 0.45); },   // vrtlog: šum vjetra koji raste i pada
   tinks(t0, dur) {                                   // gradnja paviljona i kajzerice: snimljeno slaganje kocaka; bez snimke stari tinkovi
-    if (playBuf(legoBuf, 0.85, 1, t0)) return;
+    if (playBuf(legoBuf, 0.65, 1, t0, 0, 0.4, 1.4)) { playBuf(legoBuf, 0.6, 1, t0 + 1.45); return; }   // tiše, uz mekan ulaz da se stopi s potresom
     for (let i = 0; i < 18; i++) sTone(t0 + Math.random() * dur, 0.18, 'triangle', 1400 + Math.random() * 1600, 1400 + Math.random() * 1600, 0.05 + Math.random() * 0.04);
   },
   tap() {                                            // dvoklik: kucanje po staklu i šuškanje snijega
-    if (!playBuf(tapBuf, 0.9, 0.96 + Math.random() * 0.08)) sTone(0, 0.12, 'sine', 1900, 1700, 0.25);   // snimljeni udarac boce po staklu (Toni), svaki put malo drugačije visine
+    if (!playBuf(tapBuf, 0.62, 0.96 + Math.random() * 0.08)) sTone(0, 0.12, 'sine', 1900, 1700, 0.25);   // snimljeni udarac boce po staklu (Toni), svaki put malo drugačije visine
     sNoise(0.05, 0.9, 'highpass', 4000, 6000, 0.5, 0.12, 0.15);
   },
   spin(om) {                                         // okretanje kugle: lagani šum, jači što brže
@@ -905,7 +905,7 @@ function pressPahulje() {
     pavSwirlAt = now + 4.5;                         // tada 80% kocaka krene u vrtlog ispod paviljona
     crackT0 = performance.now(); crackMesh.visible = true; crackLight.visible = true;
     lastActive = performance.now() / 1000 + 4.5;     // slijeganje se računa od trenutka kad se paviljon počne graditi
-    sfx.collapse(); sfx.crack(true); sfx.whoosh(3.6, 2.4); sfx.tinks(4.4, 1.9);   // rušenje, staklo, vrtlog i gradnja paviljona   // pukotina nastaje u trenutku rušenja škole
+    sfx.collapse(3.2); sfx.crack(true); sfx.whoosh(3.6, 2.4); sfx.tinks(3.2, 1.9);   // rušenje, staklo, vrtlog i gradnja paviljona   // pukotina nastaje u trenutku rušenja škole
   }
   quake(QUAKE[pressCount]); sfx.thump(QUAKE[pressCount]);
   const mode = pressCount < 3 ? 1 : (pressCount < 4 ? 2 : 0);   // 1: odskok na pod; 2: lansiranje u zrak; 0: kruženje
@@ -1481,7 +1481,7 @@ let last = performance.now(), time = 0;
     }
     if (!introT0 && debrisIM && entered && (bulbBuf || tn - enteredT > 1.5) && ++introWait > 10) {   // uvod kreće tek nakon gumba Uđi, kad je i zvuk spreman
       introT0 = tn; playBuf(bulbBuf, 0.9, 1, BUILD_T - 0.08);   // prvo gradnja, zatim klik žarulje točno s prvim treptajem svjetla, pa zujanje
-      playBuf(legoBuf, 0.85, 1, 0); playBuf(legoBuf, 0.85, 1, 1.25);   // zvuk gradnje traje svih 3 s
+      playBuf(legoBuf, 0.72, 1, 0); playBuf(legoBuf, 0.72, 1, 1.25);   // zvuk gradnje traje svih 3 s
       snowPts.visible = true;
     }
     if (introT0 && modelHidden) {                    // ŠPUD se gradi od glavnog diska prema polovima, 3 s, ne može se prekinuti
