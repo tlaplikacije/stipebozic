@@ -27,14 +27,6 @@ html,body{-webkit-tap-highlight-color:transparent}
   }
   #bar button.on { background: #e8e8e8; color: #1d2129; border-color: #e8e8e8; }
   #bar button:disabled { opacity: .45; cursor: default; }
-  #bar #bcol { width: 34px; height: 34px; padding: 0; border: 2px solid #e8e8e8; border-radius: 9px; background: #a59d8c; }
-  #pal {
-    position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 6;
-    display: none; grid-template-columns: repeat(6, 30px); gap: 7px; padding: 10px;
-    background: rgba(29,33,41,.96); border: 1px solid #4a5260; border-radius: 10px;
-  }
-  #pal.open { display: grid; }
-  #pal button { width: 30px; height: 30px; padding: 0; border-radius: 7px; border: 2px solid #4a5260; cursor: pointer; }
   #flip {                                          /* gumb za okret: gore, na mjestu odbrojavanja, vidljiv nakon rušenja */
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5;
     font: 600 19px system-ui, sans-serif; color: #e8e8e8; background: rgba(29,33,41,.82);
@@ -43,12 +35,6 @@ html,body{-webkit-tap-highlight-color:transparent}
   #flip[hidden] { display: none; }
   body.preenter:not(.entered) #snd, body.preenter:not(.entered) #sig { visibility: hidden; }   /* prije Uđi: samo obris kugle i gumb */
   #bar #mPah, #bar #mPah.on { font: 600 28px system-ui, sans-serif; min-width: 64px; padding: 10px 22px; border-radius: 12px; color: #e8e8e8; background: rgba(29,33,41,.82); border: 1px solid #4a5260; }   /* odbrojavanje: veći brojevi, tamno polje kao gumb Kajzerica */
-  #hint {
-    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
-    font-size: 13px; color: #b9bec8; text-align: center; pointer-events: none; white-space: nowrap;
-    transition: opacity 1s; z-index: 4;
-  }
-  #hint.off { opacity: 0; }
   #sig { position: fixed; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-size: 11px; color: #8a8f99; z-index: 5; }
   #info {
     width: 19px; height: 19px; border-radius: 50%; border: 1px solid #8a8f99; background: transparent;
@@ -64,7 +50,6 @@ html,body{-webkit-tap-highlight-color:transparent}
   #dialog p { margin: 6px 0; font-size: 13.5px; color: #cdd2db; }
   #close { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #8a8f99; font-size: 17px; cursor: pointer; padding: 4px 6px; }
 </style>
-<style>#mGrad,#mBris,#mBoj,#bcol,#pal,#s1,#s05,#s3,#undo,#clear,#ghost,#hint{display:none !important}</style>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -76,22 +61,12 @@ html,body{-webkit-tap-highlight-color:transparent}
 <button id="flip" hidden title="Zakreni kuglu za 180°">Kajzerica</button>
 <div id="bar">
   <button id="mPah" class="on">5</button>
-  <button id="mGrad">Dodaj</button>
-  <button id="mBris">Briši</button>
-  <button id="mBoj">Boji</button>
-  <button id="s1" class="on">1 m</button>
-  <button id="bcol" aria-label="Boja kocke"></button>
-  <button id="undo">Poništi</button>
-  <button id="clear">Obriši sve</button>
-  <button id="ghost" disabled>Pokaži ŠPUD</button>
 </div>
-<div id="pal"></div>
-<div id="hint"></div>
 <div id="sig"><span id="sigTxt" hidden>© 2026 Toni Lončar · CC BY-NC</span><button id="info" aria-label="Informacije">i</button></div>
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.52</p>
+  <p>Verzija 2.56</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
 </div></div>
@@ -113,11 +88,6 @@ const R = 2.3;              // polumjer kugle
 const FLOOR = 0;            // presjek: ravnina u sredini kugle
 const U = 0.03;             // svijet: 1 m = 0.03 jedinice
 const CX = 1.0, CY = 0.5;   // središte ŠPUD-a u metrima (x, dubina)
-const SIZES = { s1: 1 };
-const PRE = [['#d6a94c', 'zid'], ['#a5503a', 'krov'], ['#a59d8c', 'siva'],
-  ['#ff0000', 'crvena'], ['#ffff00', 'žuta'], ['#00c000', 'zelena'], ['#00ffff', 'cijan'],
-  ['#0000ff', 'plava'], ['#ff00ff', 'magenta'], ['#ffffff', 'bijela'], ['#000000', 'crna']];
-const DEF_COL = '#a59d8c';
 
 // ---------- scena ----------
 const canvas = document.getElementById('scene');
@@ -138,21 +108,30 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.52';
+const APP_VER = '2.56';
+// ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
+const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
+const COUNTER_APP = 'Stipe Božić';
+function countEvent(ev) {
+  if (!COUNTER_URL || !/^https?:$/.test(location.protocol)) return;
+  try {                                            // tihi zahtjev u pozadini; ako ne prođe (nema mreže, blokator), aplikacija radi dalje
+    fetch(COUNTER_URL + (COUNTER_URL.includes('?') ? '&' : '?') + 'a=' + encodeURIComponent(COUNTER_APP) + '&e=' + ev + '&v=' + APP_VER, { mode: 'no-cors', keepalive: true, credentials: 'omit' }).catch(() => {});
+  } catch (e) { /* ništa */ }
+}
 {                                                   // provjera nove verzije: dok je početni ekran, pročitaj najnoviju datoteku s mreže (mimo predmemorije); ako je novija, učitaj je
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d > 0; } return false; };
   let checking = false;
   const check = async () => {
-    if (checking || entered || !/^https?:$/.test(location.protocol) || /[?&]v=/.test(location.search)) return;
+    if (checking || entered || !/^https?:$/.test(location.protocol) || /[?&]v=/.test(location.search)) return false;
     checking = true;
     try {
       const r = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
       const m = (await r.text()).match(/<p>Verzija ([0-9.]+)<\/p>/);
-      if (m && newer(APP_VER, m[1]) && !entered) location.replace(location.pathname + '?v=' + m[1]);
+      if (m && newer(APP_VER, m[1]) && !entered) { location.replace(location.pathname + '?v=' + m[1]); return true; }
     } catch (e) { /* bez mreže ili u okviru koji to ne dopušta: ostaje ova verzija */ }
-    checking = false;
+    checking = false; return false;
   };
-  check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check().then(reloading => { if (!reloading) countEvent('pristup'); });   // posjet se broji tek kad se zna da se stranica neće ponovno učitati document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 const BUILD_T = 3;                                  // uvod: gradnja ŠPUD-a traje 3 s
 let maxZ = 0; window.SPUD_DATA.kocke.forEach(c => { maxZ = Math.max(maxZ, c[2] + c[3]); });
@@ -282,45 +261,16 @@ function matFor(col) {
   if (!matCache[col]) matCache[col] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 });
   return matCache[col];
 }
-const cubeGroup = new THREE.Group(); world.add(cubeGroup);
-const ghostGroup = new THREE.Group(); world.add(ghostGroup);
-let userCubes = [];   // { x, y, z, s, c, mesh }  (metri; y = dubina, z = visina)
+const ghostGroup = new THREE.Group(); world.add(ghostGroup);   // sve što se vrti s kuglom: model, kocke, paviljon
 
 function worldCentre(x, y, z, s) {
   return new THREE.Vector3((x + s / 2 - CX) * U, FLOOR + (z + s / 2) * U, -(y + s / 2 - CY) * U);
 }
-function overlaps(a, b) {
-  return a.x < b.x + b.s && b.x < a.x + a.s && a.y < b.y + b.s && b.y < a.y + a.s && a.z < b.z + b.s && b.z < a.z + a.s;
-}
-function fits(cand) {
-  if (cand.z < 0) return false;
-  const half = cand.s * U * 0.866;   // polovica dijagonale kocke
-  if (worldCentre(cand.x, cand.y, cand.z, cand.s).length() > R - half - 0.02) return false;
-  if (modelCells.some(o => o.alive && overlaps(o, cand))) return false;
-  return !userCubes.some(o => overlaps(o, cand));
-}
-function place(x, y, z, s, col) {
-  const cand = { x, y, z, s, c: col };
-  if (!fits(cand)) return null;
-  const mesh = new THREE.Mesh(unitBox, matFor(col));
-  mesh.scale.setScalar(s * U * 0.98);
-  mesh.position.copy(worldCentre(x, y, z, s));
-  cand.mesh = mesh; mesh.userData.cube = cand;
-  cubeGroup.add(mesh); userCubes.push(cand);
-  return cand;
-}
-function removeCube(c) {
-  cubeGroup.remove(c.mesh);
-  userCubes = userCubes.filter(o => o !== c);
-}
-function setColour(c, col) {
-  c.c = col; c.mesh.material = matFor(col);
-}
 
-// ---------- ŠPUD iz Astroarheologije (boje i veličine kao u aplikaciji) ----------
+// ---------- ŠPUD i MUO: model od kocaka od 1 m (gore ŠPUD, dolje isti model zrcalno) ----------
 // gore: ŠPUD; dolje: isti model zrcalno naopako
-const modelCells = [], modelById = {}, topIMs = [];
-// kocke modela: svaka se može obrisati ili joj se uz stranu dodati nova kocka; donja (zrcalna) polovica je samo prikaz
+const modelCells = [], topIMs = [];
+// kocke modela: gornja polovica je ŠPUD, donja (zrcalna) polovica je samo prikaz
 function setModelM(cell, on) {
   const k = cell.s * U * 0.98, q = new THREE.Quaternion(), sc = new THREE.Vector3(k, k, k), m = new THREE.Matrix4();
   const c = worldCentre(cell.x, cell.y, cell.z, cell.s);
@@ -330,14 +280,13 @@ function setModelM(cell, on) {
   cell.im.setMatrixAt(cell.bi, m);
   cell.im.instanceMatrix.needsUpdate = true;
 }
+function removeModel(cell) { if (!cell || !cell.alive) return; cell.alive = false; setModelM(cell, false); }   // kocka modela nestaje (postaje pahulja)
 function setModelS(cell, f) {                      // kao setModelM, ali s veličinom 0..1 (za gradnju ŠPUD-a u uvodu)
   const k = cell.s * U * 0.98 * f, q = new THREE.Quaternion(), sc = new THREE.Vector3(k, k, k), m = new THREE.Matrix4();
   const c = worldCentre(cell.x, cell.y, cell.z, cell.s);
   m.compose(c, q, sc); cell.im.setMatrixAt(cell.ti, m);
   m.compose(new THREE.Vector3(c.x, FLOOR - (c.y - FLOOR), c.z), q, sc); cell.im.setMatrixAt(cell.bi, m);
 }
-function removeModel(cell) { if (!cell || !cell.alive) return; cell.alive = false; setModelM(cell, false); }
-function reviveModel(cell) { if (!cell || cell.alive || cell.debris) return; cell.alive = true; setModelM(cell, true); }
 const modelReady = Promise.resolve(window.SPUD_DATA).then(data => {
   const byCol = {};
   data.kocke.forEach(([x, y, z, s, col], id) => {
@@ -349,18 +298,17 @@ const modelReady = Promise.resolve(window.SPUD_DATA).then(data => {
     im.userData.cells = list;
     list.forEach((cell, i) => {
       cell.im = im; cell.ti = 2 * i; cell.bi = 2 * i + 1;
-      modelById[cell.id] = cell; modelCells.push(cell);
+      modelCells.push(cell);
       setModelM(cell, true);
     });
     ghostGroup.add(im); topIMs.push(im);
   }
   ghostGroup.visible = true;
-  ghostBtn.disabled = false; ghostBtn.classList.add('on');
   initDebris();
   return true;
-}).catch(() => { ghostBtn.disabled = true; return false; });
+}).catch(() => false);
 
-// ---------- pahulje (trenutno isključene) ----------
+// ---------- pahulje: tekstura i materijal za snijeg koji pada po kugli ----------
 const flakeTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -369,9 +317,9 @@ const flakeTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const flakeMat = new THREE.PointsMaterial({ size: 0.075, map: flakeTex, alphaTest: 0.05, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });   // uvodni snijeg: sitne, malo prozirne pahulje
-// ---------- rasute kocke: 500 nasumičnih kocaka modela izlete kad se uključe Pahulje ----------
+// ---------- rasute kocke: kocke ŠPUD-a i MUO-a postaju pahuljice i padaju ----------
 let debrisCells = [], debrisIM = null, debrisCount = 0, pressCount = 0;
-const PRESSES = 5;                                  // broj pritisaka na Pahulje: svaki ruši sljedeću petinu
+const PRESSES = 5;                                  // broj pritisaka u odbrojavanju: svaki ruši sljedeću petinu
 let dbas, dpar, dpos, dvel, drot, dspin, dsign, dstart, dgone, dsink, dmode, dmv, dsnow;
 const FRAC = [0.2, 0.2, 0.2, 0.4];                 // udio ŠPUD zone po prva četiri pritiska (zbroj 1): ŠPUD je potpun prije zadnjeg rušenja
 const QUAKE = [0.14, 0.14, 0.16, 0.22, 0.40];     // jačina potresa po pritisku; zadnji (rušenje) najjači
@@ -515,7 +463,7 @@ function buildWall() {                              // zid na mjestu reza: MUO k
 }
 function smoothstep(x) { return x * x * (3 - 2 * x); }
 function quake(a) { quakes.push({ t: performance.now() / 1000, a }); }
-let floorKicks = [];                                 // dvoklik po kugli: podizanje poda (svaki klik je jedan udarac)
+let floorKicks = [];                                 // kucanje po kugli: podizanje poda (svaki dodir je jedan udarac)
 function kickLift(now) {                             // zbroj podizanja poda u ovom trenutku: podigne se pa padne
   let lift = 0;
   for (let i = floorKicks.length - 1; i >= 0; i--) {
@@ -528,7 +476,7 @@ function kickLift(now) {                             // zbroj podizanja poda u o
 const SNOW_G = 0.4, INERT = 0.9, HEAVY_K = 0.8;
 const SPEED_BY = { '#ebb92e': 1.0, '#dca626': 0.9, '#f0e9d9': 0.22, '#27343b': 1.3, '#9fc3dc': 0.2, '#8b4433': 1.1, '#8e897d': 0.8, '#4b3324': 1.2 };   // faktor brzine padanja po boji                   // INERT: koliko zakretanje kugle utječe na podignute kocke
 let wPrev = null, wPrevT = 0, wOm = [0, 0, 0];                                 // pahuljice padaju sporije od prave teže
-let dkick = null;                                    // pahuljice koje je dvoklik uzburkao: polove privlače, pa se vraćaju prema sredini
+let dkick = null;                                    // pahuljice koje je kucanje uzburkalo: polove privlače, pa se vraćaju prema sredini
 let tapCount = 0, crackTip = null, lastStir = 0, lastShake = 0, cPrev = null, cPrevT = 0, omTot = [0, 0, 0];   // omTot: okretanje kugle u odnosu na gledatelja (prst ili gumb)
 let balT = 0, dbalT = null, dcross = null;                          // ravnoteža: lebdeće bijele i plave pahulje pola gore, pola dolje
 function balanceLight(now) {                        // svaka boja posebno: pahulje pola iznad, pola ispod diska
@@ -559,40 +507,9 @@ function balanceLight(now) {                        // svaka boja posebno: pahul
   }
 }
 let roofMap = null, dsettle = null, dsettleT = null;
-// slijeganje: nakon 15 s mirovanja pahulje u 6 s kliznu natrag u pod i opet ne reagiraju na okretanje
-const QUIET_T = 15, SETTLE_SPAN = 4.5, SETTLE_GLIDE = 1.5;
 const STILL_T = 3, STILL_V = 0.05;                  // pahulja koja 3 s miruje na disku (brzina ispod 0,03) zalijepi se za pod
 let dstill = null;
-let lastActive = 0, settleQ = null, settleI = 0, dgl = null, dglT = null;
-const settleSide = new Map();
-function startSettle(now) {
-  const list = [];
-  for (let k = 0; k < debrisCount; k++) if (dmode[k] === 4 && !(dsettle && dsettle[k])) list.push(k);
-  if (!list.length) return;
-  list.sort((a, b) => Math.abs(dpos[a * 3 + 1] - FLOOR) - Math.abs(dpos[b * 3 + 1] - FLOOR));   // prvo one najbliže disku, zadnje one najdalje
-  settleQ = list.map((k, i) => [now + (i / list.length) * SETTLE_SPAN, k]); settleI = 0;
-  if (!dgl || dgl.length !== debrisCount * 3) { dgl = new Float32Array(debrisCount * 3); dglT = new Float32Array(debrisCount); }
-}
-function settleTick(now) {
-  if (!settleQ) {
-    // (prisilno slijeganje isključeno u 2.16: pahulje se same zalijepe za pod, vidi STILL_T)
-    if (!settleQ) return;
-  }
-  const s = U * 0.98, rf = Math.sqrt(RIM * RIM - PLANE * PLANE) * 0.97;
-  while (settleI < settleQ.length && settleQ[settleI][0] <= now) {
-    const k = settleQ[settleI++][1], ix = k * 3;
-    if (dmode[k] !== 4) continue;
-    const c = debrisCells[k].c, up = !settleSide.get(c); settleSide.set(c, up);   // svaka boja naizmjence gore-dolje
-    let x = dpos[ix], z = dpos[ix + 2]; const rh = Math.hypot(x, z); if (rh > rf) { x *= rf / rh; z *= rf / rh; }
-    const layer = Math.floor(Math.random() * 2), tEnd = now + SETTLE_GLIDE;
-    dmv[ix + 1] = (0.12 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1);   // pod se polako okreće kao i ostatak poda
-    const a = Math.atan2(z, x) - dmv[ix + 1] * Math.max(0, tEnd - pavSwirlAt - 1.5), r = Math.hypot(x, z);
-    dfl[ix] = r * Math.cos(a); dfl[ix + 1] = up ? PLANE + s / 2 + layer * s : PLANE - s / 2 - layer * s; dfl[ix + 2] = r * Math.sin(a);
-    dgl[ix] = dpos[ix]; dgl[ix + 1] = dpos[ix + 1]; dgl[ix + 2] = dpos[ix + 2]; dglT[k] = now;
-    dmode[k] = 11; if (dkick) dkick[k] = 0;
-  }
-  if (settleI >= settleQ.length && now > settleQ[settleQ.length - 1][0] + SETTLE_GLIDE) settleQ = null;   // gotovo: sve je u podu
-}   // snijeg na zgradama: visina krova paviljona (gore) i kajzerice (dolje) po stupcu od 1 m
+// snijeg na zgradama: visina krova paviljona (gore) i kajzerice (dolje) po stupcu od 1 m
 function buildRoofMap() {
   roofMap = new Map();
   for (let i = 0; i < pavPos.length; i++) {
@@ -620,7 +537,7 @@ function extendCrack() {                             // nakon 30 udaraca pukotin
   crackT0 = performance.now();
 }
 
-// ---------- kraj: na 120. udarac pukotina obiđe kuglu i zatvori se, kugla se raspadne na dvije polovice koje se razmiču i sa sobom vuku svoje kocke ----------
+// ---------- kraj: na zadnji udarac pukotine se rašire po cijeloj kugli, kugla se raspadne na komade, a kocke se rasprše i nestanu ----------
 const FINALE_TAPS = 20, RING_T = 0.8, SHARD_T = 5, CUBE_T = 10;
 let finale = null, fSide = null, f0 = null;
 function startFinale() {                             // pukotine se rašire po cijeloj kugli i podijele je na nepravilne komade
@@ -735,7 +652,7 @@ function endTick(ts) {                               // ts: vrijeme od pucanja k
   }
   E.im.instanceMatrix.needsUpdate = true;
   if (te > 1.2 && !E.text) {                        // kraj: čestitka
-    E.text = true; endHum = true; const tx = document.createElement('div');
+    E.text = true; endHum = true; countEvent('kraj'); const tx = document.createElement('div');
     tx.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(86vw,520px);text-align:center;color:#eef1f5;font:500 24px/1.45 system-ui,sans-serif;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.6)';
     tx.innerHTML = 'Neke stvari nisu u našim rukama... ali čaše jesu.<div style="margin-top:14px;font-size:44px;line-height:1.2">🥂</div>';
     document.body.appendChild(tx); requestAnimationFrame(() => { tx.style.opacity = '1'; });
@@ -762,11 +679,10 @@ function endTick(ts) {                               // ts: vrijeme od pucanja k
   }
 }
 const tapSide = new Map();
-function tapGlobe() {                                // dvoklik: jedan val; 30% pahulja i kocaka iz poda se podigne, svaka prema svojem polu
+function tapGlobe() {                                // kucanje: jedan val; 30% pahulja i kocaka iz poda se podigne, svaka prema svojem polu
   if (finale) return;                                // kugla je već pukla: nema više zvuka stakla ni valova
   sfx.tap();
-  lastStir = lastShake = lastActive = performance.now() / 1000;
-  settleQ = null;                                   // dvoklik prekida slijeganje (kocke koje već klize ipak legnu)
+  lastStir = lastShake = performance.now() / 1000;
   if (++tapCount === FINALE_TAPS) { startFinale(); return; }
   if (tapCount % 5 === 0 && tapCount < FINALE_TAPS) extendCrack();   // pukotina se produlji nakon 5., 10. i 15. udarca
   if (!dkick || dkick.length !== debrisCount) dkick = new Uint8Array(debrisCount);
@@ -793,7 +709,7 @@ function applyQuake(now) {
   globe.position.set(ox, oy, oz); ghostGroup.position.set(ox, oy, oz);
 }
 
-// ---------- zvukovi: sve se stvara u pregledniku (Web Audio), bez zvučnih datoteka ----------
+// ---------- zvukovi: snimke su ugrađene u datoteku (base64), a Web Audio ih svira; bez snimke radi umjetni zvuk ----------
 let actx = null, master = null, noiseBuf = null, spinG = null, muted = false;
 // snimljeni zvukovi (Toni): udarac boce za kucanje po staklu i pucanje stakla, očišćeni i odrezani da počinju točno s udarcem
 const SND_TAP = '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ZP89/z3/ZP+y/wAAOgB1AMMA1gDDAJwATgAAAMb/i/9k/2T/i//G/wAATgCcAMMA6gDWAK8ATgAAANn/n/9k/1H/eP+L/9n/JwB1AJwAwwCvAHUATgATAMb/i/9R/yr/Pf9k/7L/EwBhAIgAwwDWAK8AdQBOAO3/n/+L/2T/Uf94/7L/7f9OAIgArwDDAK8AYQATAMb/i/89/wP/7/4q/1H/i//G/zoAiACcAJwAdQBOAAAAn/9R/yr/Kv9R/3j/sv8TAE4AdQCcAK8AiABOAAAAxv+L/1H/Pf9R/3j/n//t/04AnADWANYArwB1ADoAxv94/z3/Kv8W/xb/ZP+y/xMAYQCcAK8ArwCvAHUAEwDG/3j/Uf89/2T/i//G/ycAiADWAP0A6gDDAIgAOgDt/4v/Uf8q/z3/ZP+f/+3/TgCIAK8A1gDDAJwATgDt/4v/Uf8q/xb/Kv94/9n/JwB1AK8A1gDWAK8AiAA6AO3/n/94/z3/Uf+f/9n/OgCIANYA6gD9AOoArwBOAO3/n/9R/yr/Kv9R/3j/2f86AJwA1gARAf0AwwB1ADoA2f9k/yr/Fv8q/1H/sv8TAHUArwDWANYArwCIADoA2f+L/1H/Kv8q/1H/n//t/zoAiADWANYA1gDDAGEAEwDZ/4v/Kv8W/yr/ZP/G/xMAdQDDANYA1gDWAIgAJwDG/3j/Kv8D/xb/Kv94/+3/OgBhAK8A1gCvAIgAOgDZ/2T/Kv8D/wP/Fv89/5//AABhAK8A6gDWAMMAiAATALL/eP8q/+/+A/8W/2T/xv8nAHUAnACcAK8AdQATAMb/eP8W/8j+3P4W/1H/n//t/zoAiADDAMMArwB1ACcAxv94/z3/Kv8q/z3/n/8AADoAiADDAMMAnAB1ADoA2f+L/z3/Fv8q/1H/i//Z/zoAiADDAOoA1gCvAGEAEwCy/3j/Pf8q/1H/i/+y/xMAdQCvANYA6gDDAHUAOgDt/4v/Uf89/1H/ZP+f/+3/OgB1AK8A1gDqAMMAdQATANn/n/94/2T/eP+f/9n/EwBhAMMA6gDWAMMArwBOAO3/xv+f/4v/n/+y/+3/OgB1AK8A1gDqAMMAiAA6AAAAsv94/2T/eP+L/8b/EwBhAJwAwwDWAMMAnABhACcAxv94/2T/eP+L/5//xv8TAGEAnACcAJwAnABhABMA2f+f/2T/Uf9R/3j/sv/t/ycAdQCcAJwAiAB1ADoA7f+f/1H/Pf9R/2T/i//Z/ycATgB1AHUAdQBOACcA7f+f/1H/Pf9k/3j/i//G/xMATgB1AIgAiABOACcA7f+f/2T/Uf9R/2T/n//Z/xMATgB1AIgAiABhADoA7f+y/2T/Pf8q/z3/Uf94/8b/JwBhAHUAdQCIAHUAJwDG/5//i/9k/1H/eP+y/9n/JwB1AJwArwCvAIgATgAAAMb/i/94/3j/eP+L/9n/EwBOAHUAiACIAGEAOgDt/5//ZP9k/3j/ZP+L/9n/JwBhAIgArwCvAJwAdQA6AO3/sv+L/3j/eP+L/8b/EwBhAK8A1gDWANYArwBhAAAAsv+L/2T/ZP94/5//2f8TAGEAnACvAK8AnABhABMA2f+L/2T/Uf9k/3j/sv8nAGEAiADDANYArwCcAGEAJwDt/7L/i/+L/5//xv8nAGEAiACvANYAwwCcAGEAEwDG/3j/Uf9R/2T/i//G/xMAYQCIAK8AnACIAGEAAACy/4v/Uf8q/z3/eP+y/+3/OgCIAK8ArwCcAHUAJwDt/5//ZP89/z3/ZP+L/8b/EwBhAJwAwwDDAJwAYQAAAMb/n/9k/z3/Pf94/7L/AABOAGEAnADDAJwAYQAnAMb/i/9k/1H/Uf9k/5//7f9hAIgArwDWAMMAiABOAAAAsv+L/3j/ZP+L/8b/7f8nAHUArwDWAMMAiABhACcAxv+L/2T/Pf9R/3j/sv8AADoAdQCcAK8AnABhABMAxv+L/2T/Uf9R/2T/i//G/ycAYQB1AIgAiABhADoA7f+L/1H/Pf89/1H/eP+y/wAAOgB1AJwAnAB1ACcA7f+y/3j/Kv8W/z3/eP+f/8b/EwBhAIgAiACIAE4AAACy/3j/Uf89/z3/Pf94/7L/7f86AHUAiAB1AE4AJwDt/5//ZP9R/1H/ZP94/7L/AABhAIgAnACcAIgATgAAANn/n/9k/1H/ZP94/7L/AABOAHUAiACcAIgAYQAnAO3/n/94/2T/Uf9k/7L/7f86AHUArwDDAK8AnABhADoAAADG/7L/n//G/+3/JwBhAIgArwCvAK8AnABhABMA2f+y/4v/eP+L/7L/xv8AAGEAiACIAIgAiAB1ADoA7f+y/4v/eP94/4v/sv8AADoAdQCcAK8AnACIAE4AEwDG/5//i/+f/5//xv8AADoAdQCcAK8ArwCIAE4AEwDt/7L/i/94/3j/i//G/wAAJwBOAHUAdQBhAE4AEwDZ/7L/i/94/4v/n//G/wAAOgCIAJwAiACIAHUAOgATAO3/xv+y/7L/sv/Z/xMAOgBOAHUAiAB1AE4AOgAAALL/eP9k/3j/ZP94/8b/AAAnAE4AYQBhAE4AOgDt/7L/sv+f/4v/i/+f/8b/AAAnAGEAiACcAIgAdQAnAO3/xv+f/4v/i/+f/8b/7f8nAE4AYQB1AIgAYQATAO3/xv+f/2T/ZP+L/5//xv8TAE4ATgBhAE4AOgAnABMA2f+f/4v/i/+f/8b/7f8nAE4AYQB1AIgAdQBOACcA2f+y/5//i/+L/5//2f8TADoAYQB1AIgAdQBhADoAAACy/4v/i/94/5//2f8AACcATgB1AIgAiABhAE4AJwDt/7L/i/94/5//xv8AADoAYQB1AJwArwCIAE4AJwDt/7L/i/+L/5//sv/t/xMAOgBhAHUAiAB1AGEAJwDZ/5//eP9k/2T/i/+f/9n/EwBOAGEAdQB1AGEAJwDt/8b/n/94/3j/i/+f/9n/EwA6AGEAdQB1AHUATgATANn/n/94/3j/eP+L/7L/7f8nAE4AdQCcAIgATgAnAAAAsv94/3j/eP+L/5//2f8TADoAYQBhAHUAYQA6AO3/n/94/1H/Uf9k/5//sv/t/zoAdQCIAHUAdQBhACcAxv+L/3j/ZP9k/4v/sv/G/wAATgB1AIgAnAB1ADoA7f+y/3j/ZP9k/2T/eP+f/+3/JwBOAHUAiAB1AE4AJwDt/5//i/+L/3j/n//Z/xMAOgB1AJwArwCcAIgAYQATANn/sv+L/4v/n//G/+3/JwBOAHUAiACIAHUATgATANn/i/9k/2T/ZP94/7L/AAA6AGEAiACcAIgATgATAO3/sv9k/2T/ZP9R/4v/2f8AACcAYQB1AHUAdQBOABMA2f+y/4v/eP+L/7L/2f8AACcAYQCIAIgAiABhACcA7f/Z/7L/n/+f/7L/xv/t/wAAOgB1AIgAiAB1ADoAAADZ/8b/sv+f/5//sv/t/ycAYQB1AJwAwwCvAHUATgATAMb/n/+y/5//n//Z/xMAJwBOAHUAdQBhAE4AJwDt/7L/n/94/2T/eP+f/9n/7f8TAE4AdQBhAE4AOgATAO3/2f+f/4v/n/+y/9n/EwA6AGEAYQBhAGEAYQAnAO3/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sv/G/+3/EwAnADoATgBOADoAEwDt/9n/sv+f/7L/sv/G/9n/7f/t/xMAJwAnABMAEwAAAO3/2f/G/8b/xv/Z/+3/EwAnAE4ATgA6ADoAOgAAANn/2f/G/7L/sv/G/9n/7f8TACcAJwAnADoAJwATAO3/2f+y/7L/sv/G/9n/7f8AABMAOgBOADoAOgAnABMAAADt/7L/sv/Z/+3/7f8TACcAJwA6ADoAJwATABMA7f/G/7L/sv+y/8b/2f/Z/+3/EwA6ACcAEwATAAAA2f/G/7L/n/+f/7L/xv/Z/wAAAAAnADoAOgAnABMA7f/Z/8b/xv/G/8b/xv/Z/xMAJwAnACcAOgA6ACcAEwAAANn/sv+y/7L/2f/t/wAAEwBOAE4ATgBOAE4AOgATAAAA7f/Z/9n/7f8AABMAEwA6AGEAYQBhAE4AOgA6ACcAJwATAO3/AAATABMAJwA6ADoATgBOAE4AOgAnABMA7f/Z/7L/xv/t/9n/AAAnADoAOgBOACcAJwAnABMA7f/G/8b/sv/G/8b/7f8AAAAAJwA6ADoAJwAnAAAA7f/Z/8b/xv/Z/9n/2f8AAAAAEwAnADoAJwATAAAA7f/Z/7L/sv/G/8b/2f8AABMAEwAnACcAEwATABMAAADZ/9n/2f/G/8b/2f/t/xMAJwAnACcAOgA6ACcAEwAAANn/xv/Z/9n/7f8TABMAAAAnAE4AOgA6ACcAEwAAAO3/xv+y/7L/2f/t/9n/AAATABMAEwATAAAAAAAAANn/xv/G/8b/sv/G/+3/EwAnACcAOgBOADoAJwATAO3/2f/G/7L/xv/Z/9n/7f8TABMAEwAnACcAEwDt/9n/xv+y/5//n/+y/8b/2f8AAAAAJwA6ACcAEwATAAAA2f/G/7L/xv/Z/9n/2f8AACcAOgA6ADoAOgAnACcAEwAAANn/2f/Z/9n/7f8AABMAJwA6ADoATgA6ACcAEwAAAAAA7f/G/8b/7f8AAAAAEwA6ADoAOgA6ACcAEwATAAAA2f/G/8b/2f/Z/+3/EwA6ADoAOgA6ADoAOgAnAAAA7f/Z/9n/7f/t/wAAEwATABMAJwA6ADoAEwDt/9n/2f/G/7L/xv/Z/9n/7f8AABMAJwA6ADoAOgAnAAAA7f/t/9n/xv/G/+3/EwATACcAJwAnABMAJwATAAAA7f/Z/9n/2f/t/9n/2f8AABMAEwATADoAJwATABMAAADZ/9n/2f/Z/9n/AAATAAAAAAATACcAJwAnABMAAADt/+3/xv/G/9n/7f/t/xMAEwATABMAEwATACcAEwAAAO3/2f/Z/9n/7f/Z/+3/EwATABMAAAAAAAAA7f/G/8b/xv/G/9n/2f/Z/+3/AAATACcAJwATABMAAADZ/9n/xv+y/8b/xv/Z/wAAEwATACcAEwAAABMAEwDt/8b/xv+y/7L/sv/G/9n/7f8AAAAAEwAnABMAAADt/9n/2f/Z/8b/xv/t/wAAAAAAAAAAAAAnACcAEwAnACcA7f/Z/9n/2f/t/wAAEwAnAE4ATgA6AE4AOgAnABMA7f/t/9n/2f/Z/+3/EwAnADoAOgA6ADoAJwATABMAAADt/+3/2f/Z/wAAAAAAABMAEwATACcAJwATABMAAADZ/9n/2f/t/+3/AAAAACcAOgA6ADoAOgA6ACcAAAAAAO3/7f/t/+3/7f8TACcAEwAnACcAJwAnADoAEwDt/+3/7f/t/wAAAADt/wAAEwAnACcAJwA6ACcAEwAAAO3/2f/Z/+3/7f8AACcAOgA6AGEAYQBOADoAJwATAAAA7f/t/+3/7f/t/wAAAAATACcAJwAnACcAJwAnABMA7f/Z/+3/7f8AABMAAAATACcAJwAnACcAEwAAAO3/2f/G/8b/2f/t/+3/7f8AABMAJwAnACcAEwDt/8b/xv/G/7L/sv/G/9n/2f/t/wAAAAATABMAAADt/9n/sv+y/7L/n/+y/9n/2f/t/wAAAAATABMAEwAAAAAA7f/G/8b/xv+y/7L/2f/t/wAAEwATACcAEwATABMAAADt/9n/2f/Z/9n/2f8AABMAJwAnADoAOgA6ADoAJwAnAAAA7f/t/wAAEwATACcAOgBOAE4AdQBhADoAJwAnAAAA2f/Z/9n/2f/Z/wAAEwAnACcAJwA6ACcAAAAAAAAA2f/G/8b/sv/Z/+3/AAATADoAOgA6ADoAEwDt/+3/7f/G/7L/xv/Z/9n/7f8AABMAEwATABMAEwATAAAAAADt/8b/xv/Z/+3/7f8AABMAEwA6ADoAJwATAAAA7f/Z/8b/xv/G/9n/AAAAAAAAJwA6ADoAOgAnABMAAADt/+3/2f/G/8b/2f8AABMAJwA6ADoAOgBOADoAEwATAO3/2f/Z/9n/7f8AAAAAEwAnADoAOgA6ACcAEwAAANn/xv/G/9n/7f8AAAAAAAAnADoAJwAnACcAEwAAAO3/2f/G/9n/2f/t/wAAEwAnACcAOgAnABMAAADt/9n/xv/G/8b/2f/Z/+3/AAATABMAJwA6ABMAEwATAAAA7f/Z/8b/2f/t/wAAEwATABMAJwA6ACcAEwATAAAA7f/t/8b/xv/t/+3/7f8TACcAJwBOADoAJwATABMAAADt/9n/2f/t/wAAAAATACcAOgAnADoAOgAnACcAEwDt/+3/7f/t/+3/AAATABMAEwAnACcAJwATAO3/2f/G/8b/xv/Z/9n/2f/t/wAAEwAnACcAEwATAAAA7f/t/+3/2f/G/9n/2f/t/wAAAAAAAAAAAAAAAAAA7f/t/9n/2f/Z/9n/AAAAAAAAEwAnACcAJwA6ABMAAADt/+3/2f/Z/9n/7f8AAAAAEwAnACcAJwAnACcAEwATAO3/2f/t/wAAAAAAAAAAAAATACcAJwAnACcAJwAnAAAA2f/Z/+3/7f8AAAAAEwATACcAOgA6ACcAJwAnAAAAAADt/+3/7f8AAAAAAAAAAAAAAAATABMAEwAAAO3/2f/G/8b/2f/t/wAAAAATAAAAAAAAAAAAAAAAAAAAAADt/9n/7f/t/8b/7f8TAAAAAAATAAAAAAATAAAA7f/t/9n/2f/Z/9n/2f/t/+3/7f/t/wAAAADt/9n/2f/Z/9n/2f/G/9n/2f/t/wAAJwATAAAAEwATAAAAAADt/9n/7f8AAO3/7f/t/wAAAAATABMAJwAnABMA7f/Z/9n/2f/Z/9n/2f/Z/9n/7f8TACcAJwATAAAA7f/t/+3/7f/Z/+3/AAAAAO3/AAATABMAEwATABMAEwAAANn/2f/t/+3/7f8AAO3/AAATABMAEwATAAAAAAAAAO3/2f/t/wAA7f/t/+3/AAAAAAAAAAAAAAAAEwAAANn/7f/t/+3/2f/Z/9n/7f/t/+3/AAATABMAEwATAAAAAADt/9n/7f/t/+3/AAATABMAEwAnADoAJwATAAAAAAAAANn/2f/Z/9n/2f/t/+3/AAATABMAEwATABMAEwAAAO3/2f/Z/9n/AADt/+3/EwATAAAAAAAAAAAAEwAAANn/2f/Z/8b/xv/Z/9n/7f/t/+3/AAAAAAAA7f/t/wAA2f/G/9n/2f/Z/+3/AADt/+3/7f/t/9n/7f/t/+3/7f/Z/8b/2f/Z/9n/7f/t/+3/AAATAAAAAAATAAAAAAAAAO3/2f/t/+3/AAAAAAAAAAAAABMAEwAAAAAAEwATABMAAAAAAAAAAAATACcAJwATABMAJwAnABMAEwATAAAAAADt/+3/AAATABMAJwAnACcAJwAnACcAJwAnABMAEwATABMAEwATACcAOgA6AE4ATgBOAE4ATgAnACcAJwATABMAAAAAABMAJwA6ACcAJwAnACcAJwATAAAAAAAAAAAAEwATABMAJwAnACcAJwA6ADoAJwATABMAEwATABMAEwATABMAJwAnABMAEwAnACcAEwAAAO3/7f8AAAAA7f/t/wAAEwAAABMAJwAnACcAJwAnABMAAADt/9n/7f8AAAAAEwATABMAJwA6ACcAJwAnABMAEwATABMAAAAAABMAJwAnADoAOgA6ADoAOgAnADoAJwATAAAAAAAAABMAAAAAABMAJwAnABMAJwATABMAEwATAAAA7f/t/+3/AAATABMAEwAnACcAEwATABMAAAAAAO3/2f/Z/9n/2f8AAAAAAAAAABMAEwAAAAAAAAAAAAAA7f/Z/9n/2f/t/+3/AAATAAAAEwAnABMAAAAAANn/7f/t/9n/2f8AAAAAAAATABMAAAATABMAAAATAAAA7f/t/+3/7f/t/+3/AAATABMAJwAnABMAEwATAAAA7f/Z/8b/xv/Z/8b/2f/t/wAAJwA6ACcAJwAnABMA7f/t/+3/7f/t/+3/AAATACcAJwAnABMAJwA6ABMAAADt/+3/7f8AAAAAAAAAAAAAEwAnACcAJwATAAAAEwATAAAAAAATACcAJwATABMAJwAnABMAEwATAO3/7f/Z/8b/xv/Z/8b/2f/t/+3/7f8AAAAAAAATABMAAADt/9n/2f/t/9n/xv/G/9n/AAAAAO3/AADt/+3/2f/Z/8b/xv/G/7L/xv/G/8b/7f8AAAAAAAATABMAAADt/8b/xv/G/7L/xv/Z/9n/2f/t/+3/AAAAAO3/2f/Z/9n/2f/G/8b/2f/Z/+3/AAAAABMAJwAnACcAOgATAO3/AADt/9n/2f/G/9n/7f8AAO3/AAATAAAA7f8AAO3/7f/t/9n/2f/t/+3/7f8AABMAJwATABMAEwAAAAAAAADZ/9n/2f/Z/9n/2f/Z/9n/AAAAAAAAEwAAAO3/AAAAAAAAAADt/+3/7f8AABMAJwAnADoAOgATAAAAAADt/+3/AAAAAO3/7f/Z/9n/AAATABMAEwATABMAAAAAAAAAAADt/+3/AAAAAAAAEwATACcAOgATABMAEwAAAAAAAADt/9n/7f/Z/9n/7f8AAAAAEwAnACcAAADt/wAAEwAAAO3/7f8AABMAEwAAABMAJwAnABMAEwAAAO3/2f/Z/9n/2f/Z/9n/7f8AAAAAAAAAAAAAEwAAAAAAAADt/+3/7f/Z/9n/7f/t/wAAAADt/+3/AAAAANn/xv/Z/9n/xv/G/9n/2f/t/wAAAAAAABMAEwAAAAAAAAAAAAAA7f/t/+3/AAAAAAAA7f/Z/9n/7f/t/9n/xv/G/8b/2f/G/8b/7f8TABMAEwAnACcAJwAnADoAOgAnACcAJwAAAAAAAAAAAAAAEwAAAAAAEwAAAAAAAADt/+3/7f/t/+3/AAATACcAOgA6ACcAOgA6ADoAJwATAAAAAADt/+3/7f/t/wAAAAATABMAAAAAAAAA7f8AAAAAAAAAABMAEwATABMAEwATABMAJwAnACcAJwATAAAAAAAAAO3/7f/t/wAA7f/t/9n/7f8AAAAAAAAAAAAAAAATABMAAAATABMAEwATACcAJwATABMAEwATABMAAAAAAO3/7f/t/+3/7f/t/+3/7f8TADoAOgATABMAEwAnABMAAAAAAAAAAAATACcAJwATACcAEwAAABMAEwDt/9n/7f/Z/8b/2f/t/+3/7f8TABMAEwATAAAAEwATABMAEwATABMAAADt/wAAEwATABMAEwAAAAAAAADt/9n/7f/t/9n/2f/Z/9n/7f8AAAAAAAATABMAEwAnADoAOgA6ACcAEwAAAAAAAAAAAAAAEwATABMAAAAAAO3/2f/Z/9n/2f/G/8b/2f/t/+3/7f8AAAAAEwATABMAEwATAAAA7f/t/+3/7f/t/9n/7f8AAO3/2f/Z/+3/2f/G/8b/xv/Z/+3/7f/t/wAAAAAAAAAAEwATABMAJwAnABMAAAAAAAAAAAAAAO3/7f/t/wAA7f/t/+3/AAAAAAAAAADt/+3/7f/t/wAAAAATACcAOgA6ADoAOgA6ADoAOgAnAAAAAADt/+3/7f/t/wAAAAAAAAAAEwATABMAEwATABMAEwATABMAJwA6ADoAJwAnACcAJwAnABMAEwDt/+3/7f/t/9n/2f/Z/+3/7f8TACcAEwATACcAJwATABMAJwAnABMAAAATADoAOgAnADoAOgAnACcAEwAAAAAAAADt/9n/2f/Z/+3/EwATAAAAAAATACcAOgAnAAAAEwAnABMAEwATAAAAEwAnABMAEwATABMAAADt/9n/2f/Z/+3/7f/Z/9n/7f8AABMAEwATABMAEwAnACcAJwAnABMAAAAAABMAAAAAAAAAAAATABMAAAAAAAAA7f/Z/+3/7f8AABMAEwAAAAAAJwAnABMAAAATABMAEwAAAAAA7f8AAAAA7f8AAAAAAADt/+3/AAAAAO3/2f/G/8b/2f/t/wAAAAAAAAAAAAATABMAEwAAAAAAAAAAAAAA2f/Z/+3/7f/t/+3/AADt/+3/AADt/9n/2f/Z/9n/2f/Z/+3/AAAAABMAJwATABMAJwA6ACcAEwAAAAAAAAAAAAAAAAAAAAAAEwAAAAAAEwAnABMAAAAAAAAAAAATACcAEwATACcAOgA6ADoAOgA6ACcAJwAnAAAA7f8AABMAAADt/wAAAAAAAO3/7f8AAAAAAAAAANn/2f/t/xMAEwAAAAAAAAATABMAEwAnABMAAAAAAO3/2f/G/9n/2f/Z/+3/2f/Z/wAAAAAAAAAAAADt/+3/7f8AAAAA7f8AABMAEwAAABMAEwAAABMAJwAAAO3/7f/t/9n/7f/Z/9n/2f/t/+3/7f8AAAAAAAATAAAA7f8AAAAA7f/t/+3/7f/t/+3/7f/t/wAAAADt/9n/2f/Z/8b/xv/G/8b/2f/t/+3/2f/t/+3/AAAAAO3/7f/Z/9n/2f/t/9n/2f/Z/9n/2f/Z/9n/2f/Z/9n/2f/G/8b/2f/G/8b/2f/t/+3/7f8TABMAAADt/wAAAAAAAAAAAADt/+3/AAAAAAAAAAAAAAAA7f8TABMAAADt/+3/7f/t/+3/AADt/wAAEwAnACcAJwATABMAEwAAAO3/7f/Z/9n/7f/t/+3/AAATABMAAAATAAAAAAAAAAAA7f/t/+3/7f8AABMAEwATACcAJwAnACcAJwAnACcAAAAAAAAAEwATABMAEwAAABMAEwATABMAEwATABMAAAAAAAAAAAAAAAAAEwAnACcAJwAnACcAOgAnABMAAAAAAO3/7f8AAAAAEwATABMAEwAnAE4AOgA6ADoAJwATAAAA7f8AAAAAAAATACcAJwAnACcAJwAnABMAAADt/+3/7f/t/wAAEwATAAAAEwATABMAEwATAAAAAAAAAAAAAADt/+3/AAAAAAAAAADt/+3/AAAAAAAA2f/Z/9n/xv+y/7L/xv/Z/+3/AAAAABMAJwA6ACcAEwATABMAEwAAAO3/7f/t/wAAAAAAAAAAAAAnABMAAAAAAAAA2f/G/9n/7f/t/+3/AAATABMAEwAnACcAEwAAAAAAAADt/+3/7f/t/+3/7f8AAAAAAAAAAAAAAADt/+3/7f/t/+3/7f/t/+3/AAATACcAEwAnACcAJwATABMAEwAAAAAA7f/t/+3/7f/t/+3/AAAAAAAAEwATABMAEwAAAAAAAADt/+3/AAAAABMAJwAnACcAJwAnABMAAAAAAO3/2f/Z/+3/2f/t/wAAEwATABMAEwAnABMAEwATABMAAAAAABMAAADt/wAAEwAnACcAJwATAAAAAAAAAO3/2f/Z/9n/2f/Z/+3/AAATABMAEwATABMAEwATACcAEwAAAO3/7f8AAAAAAAATAAAAAAAAABMAEwAAAO3/7f/Z/9n/7f/t/9n/7f8AABMAEwATABMAJwAnACcAEwATABMAEwAAAAAAAAATABMAEwAAAAAAAAAAAO3/7f/Z/9n/2f/Z/9n/7f8AABMAAAAAAAAAEwAnAAAA7f/t/+3/7f8AAO3/7f/t/wAAAAAAAAAAEwATAAAA7f8AAAAAAAAAAAAA7f/t/+3/AAAAABMAEwATABMAEwATAAAA7f/t/+3/7f/t/+3/7f/t/+3/AAAAAO3/7f/t/+3/7f/t/wAAAAAAAAAAAAAnACcAJwAnABMAEwATAAAA7f/t/9n/xv/G/9n/7f/t/+3/7f/t/wAA7f/t/+3/7f/Z/+3/AAAAAAAAAAATABMAJwAnABMAEwATABMAEwATAO3/7f/t/+3/2f/Z/+3/7f8AAAAA7f/t/+3/7f/t/wAAAAATABMAEwATABMAEwATACcAJwATABMAEwATAO3/7f/t/+3/7f/t/+3/AAATABMAEwATAAAAAAAAAAAAAAAAAAAA7f/t/wAAEwATABMAEwAAAAAAAADt/+3/7f/t/+3/7f/t/wAAEwATABMAJwAnACcAJwATAAAAAAATABMAEwATABMAEwAnACcAEwATABMAAAAAAO3/7f/t/wAAAAAAAAAAEwAnACcAEwATABMAJwATABMAEwAAAAAAAAAAAAAAEwATAAAAAAAAAAAAAAAAAO3/2f/G/8b/2f/Z/9n/7f8AAAAAAAAAABMAAAAAAAAAAAAAAAAA7f/t/wAAAAAAAAAAAADt/+3/7f/Z/+3/7f/t/9n/2f/t/+3/AAATABMAAAATABMAEwATABMAEwATAAAA7f8AABMAEwAAABMAEwATABMAAADt/9n/2f/Z/8b/2f/Z/9n/7f/t/wAAAAATABMAEwAAAAAAEwATAAAA7f8AAO3/7f/t/+3/AAAAAO3/7f8AAAAA7f/t/+3/7f/t/wAAEwATABMAEwAnACcAJwATAAAAAAAAAAAAAADt/+3/7f/t/+3/AAAAABMAEwATAAAAAAATABMAEwATABMAJwAnACcAJwA6ADoAJwATABMAEwATABMAAADt/+3/AADt/+3/AAAAAAAAAAAAAAAAAAAAABMAEwATABMAJwAnACcAJwA6ACcAEwATABMAAAAAAAAA7f/t/9n/2f/Z/+3/7f8AABMAAAAAABMAEwAAAAAAAADt/+3/7f/t/wAAAAATABMAEwAAAO3/AAAAAAAAAAAAAO3/7f/t/+3/7f8AABMAEwATAAAA7f8AAAAAAADt/+3/7f8AAAAA7f/t/+3/AADt/+3/7f/t/+3/7f/Z/9n/2f/G/9n/7f/t/9n/7f/t/+3/AAAAAO3/7f/t/+3/7f/t/wAAAAAAAAAAAADt/+3/7f/t/+3/2f/t/+3/7f/t/wAAAAAAAAAAEwATABMAEwATABMAEwAAAAAAAAAAAO3/AAATAAAAAAAAAO3/AAATAAAA7f/t/wAAAADt/+3/AAAAABMAAAATABMAEwAnACcAEwAAAAAAAAAAAAAAAAATABMAEwAAAAAAEwATABMAEwAAAAAAAAAAAAAAEwAAABMAJwA6ACcAJwATABMAEwAAAAAAAAAAAO3/7f/t/+3/AAAAAO3/7f/t/+3/AAAAAO3/AAAAABMAEwATABMAEwAnACcAJwAAAO3/7f/t/9n/7f8AAO3/7f8AAAAAAAATAAAAAAATAAAAAAAAAAAA7f8AAAAAAAAAAAAA7f/t/wAAAAAAAAAAAAAAAO3/7f/Z/9n/7f/t/9n/7f8AAAAAAAATABMAEwATAAAA7f8AAAAAAAAAAO3/7f8AAAAAAAAAAAAA7f/t/wAA7f/Z/+3/7f/t/+3/7f/t/wAAEwAnACcAEwATABMAEwAAAO3/7f/t/+3/7f8AAO3/7f/t/+3/7f/t/+3/AAAAAAAAAAATABMAEwATABMAEwAnACcAEwATABMAAAAAAAAAAAAAAAAAAAAAABMAEwAnACcAEwATAAAAEwAnABMAAAATABMAEwAnACcAJwAnACcAJwAnABMAEwATAAAAAAAAAAAA7f/Z/+3/7f8AAAAAAAATAAAAAAAAAAAA7f/t/wAA7f8AAAAAEwATABMAEwATABMAAAAAAAAA7f/G/8b/2f/t/9n/2f/t/+3/AAATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/+3/2f/t/+3/7f/Z/+3/7f/t/+3/7f/t/+3/AAATAAAAEwATACcAJwATAAAAAAAAAAAAAAAAAO3/AAATAO3/7f8AAAAA7f/t/9n/xv/Z/+3/AAATAAAAEwAnACcAJwAnACcAJwATAAAAAAATAAAAAADt/wAAAADt/+3/AAAAAAAAAADt/+3/7f/t/+3/7f8TABMAAAAAABMAAAAAABMAEwATAAAAAAATABMAAADt/+3/7f/t/+3/7f8AAAAAAAAnABMAAAAAABMAAADt/wAAEwAnABMAAAATACcAEwATABMAEwATABMAAAAAAAAA7f/t/+3/7f8AAAAAAAATABMAEwATABMAAAAAABMAEwATACcAJwAnACcAEwATAAAA7f8AAAAAAAAAAAAA7f/t/+3/7f/t/+3/7f8AAAAAAAATAAAAAAATAAAA7f8AAAAA7f8AAAAAAAAAAAAAAADt/9n/2f/G/8b/2f/Z/9n/2f/Z/+3/AADt/+3/AAAAAO3/7f/t/+3/AAATABMAAAAAAAAA7f/t/+3/7f/t/+3/7f/t/wAAAADt/9n/AAAAAO3/7f8AAAAAAAATABMAEwATABMAEwATAAAAAAAAAO3/7f/t/+3/7f8AAAAAAADt/+3/7f/Z/+3/AAAAAAAAAAATAAAAEwATACcAJwAnABMAEwATAAAAAAAAABMAAAAAAAAAEwATAAAA7f8AAAAAAAAAAAAAAAATABMAEwATABMAJwAnABMAEwATACcAEwAAABMAEwATAAAAAAAAAAAAAADt/wAAAAATAAAAEwATAAAAEwATABMAAAATACcAEwATABMAAAAAABMAEwATAAAAAAAAAAAAAADt/9n/AAAAAO3/AAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAA7f8AAAAA7f/t/+3/7f/t/+3/7f8AAAAAAADt/wAAEwATAAAAAAAAAAAAEwATABMAJwAnAAAAAAATABMAAAAAAO3/7f8AAO3/7f/t/wAAAAATABMAAAATACcAEwATABMAEwATABMAEwAAABMAJwATAAAAEwAAAAAAAAAAAAAA7f/t/+3/7f/t/+3/7f/t/wAAAAAAABMAEwATABMAEwAAABMAAADt/wAAEwAAAAAAAADt/+3/AADt/+3/7f/t/+3/AADt/+3/7f/t/wAAEwAAAO3/AAATAAAAAAAAAO3/7f8AABMAEwAAAAAAAAAAAO3/AAAAAAAAAADt/+3/7f/Z/+3/AAATAAAAAAAAABMAJwATABMAJwAnABMAEwATAAAAAAAAAAAAAAAAAAAAEwATAAAAEwAAAO3/7f/t/9n/7f/t/+3/AAATAAAAEwATABMAEwATAAAAAAAAAAAA7f/t/+3/AADt/wAAAAAAAO3/7f/t/+3/7f/t/9n/2f/t/+3/7f/t/wAAEwATABMAEwATABMAEwATABMAAAAAAAAA7f/t/+3/7f/t/+3/AADt/+3/7f8AAAAA7f/t/+3/AAAAAO3/AAATACcAJwAnACcAJwATAAAAAAAAAAAA7f/t/+3/AADt/+3/AAAAAAAAAADt/wAA7f/t/+3/AADt/wAAEwATACcAJwATABMAEwAAAAAAAADt/+3/AADt/wAAAADt/+3/AAAAAAAAAAAAABMAEwAAAAAA7f8AAAAAAAAAABMAEwATAAAAAAAAAO3/7f/t/+3/2f/G/9n/7f/t/+3/7f8AAAAAAAATABMAEwAAAAAAAAAAAAAAAAATACcAEwAAABMAEwAAAAAA7f/t/+3/7f/t/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAAATABMAEwATABMAAAAAAO3/2f/Z/+3/7f/t/+3/7f8AAAAAAAAAABMAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/7f/t/+3/7f/Z/+3/7f/t/+3/AAATABMAEwATABMAEwAAAAAAAAAAAAAAAAATABMAEwATAAAAEwAAAO3/7f/t/wAAAADt/+3/AAAAAAAAEwATABMAJwAnABMAEwAnACcAEwATABMAEwAAAAAAEwATAAAA7f8AAAAA7f8AAAAA7f/t/wAAAAAAABMAEwAnACcAJwATABMAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/wAA7f8AAAAAAAAAABMAAAAAABMAEwATACcAEwAAABMAEwAAAO3/7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAEwATABMAEwAnACcAEwATAAAAAAAAAAAAAAAAAAAAEwATAAAAAAAAAAAAAAAAAAAA7f/t/wAA7f/t/wAAAAAAAAAAEwATABMAEwATAAAAAAAAAAAA7f/t/+3/2f/Z/+3/7f/t/+3/7f/t/+3/7f8AAO3/2f/t/wAAAAAAAAAAAAAAABMAEwAAAAAAAAAAAO3/7f/t/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAAAAAAAAAEwATAAAAAAAAABMAAADt/+3/7f8AAAAAAAAAAO3/7f8AABMAEwAAABMAEwAAAAAAAAAAABMAEwAAABMAEwATABMAEwAAAAAAAAAAAO3/7f/t/+3/7f/t/+3/AAAAAAAAEwATAAAAAAAAABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwATAAAA7f/t/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAATABMAAAAAAO3/7f8AAAAAAAAAAAAAEwAAAO3/AAAAAO3/7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/wAAAAAAABMAEwAAAAAAAAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAAAAABMAEwATABMAAAAAABMAAAAAAAAAAAATABMAEwAAABMAEwATABMAEwAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAADt/wAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAAAAAABMAEwATAAAAEwAAABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAABMAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/+3/7f/t/+3/7f/t/wAAAAATABMAEwATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/7f/t/+3/7f/t/+3/AAAAAAAA7f8AAAAA7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAATABMAAAAAABMAAAATABMAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAO3/7f8AAAAAAAAAAAAAAAAAABMAEwATAAAAAAAAAAAA7f/t/+3/7f/t/wAAAAAAAAAAAAAAAO3/7f8AAAAAAAAAAAAAAAATABMAAAAAABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/AAAAABMAEwAAAAAAAAATABMAAAATABMAEwATABMAEwATABMAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAA7f8AABMAAAAAAAAAAAAAAAAA7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/AAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f8AAO3/2f/t/+3/7f/t/+3/7f/t/+3/7f8AAAAAAAAAABMAAAAAAAAAAAAAAAAAAADt/+3/AAAAAO3/7f/t/+3/7f/t/+3/7f/t/+3/AAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/wAA7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAEwAAAAAAAAAAAAAA7f/t/wAAAAAAAAAAAAAAAAAA7f8AAAAAAAAAAAAAEwATAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAAAAAAAAAAAAAABMAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAEwAAAAAAAAATAAAAAAATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAEwATAAAAAAATABMAAAAAAAAAAAAAABMAAAAAAAAAAAAAAAAA7f/t/wAAAADt/wAAAAAAAAAAAAAAAAAAEwATABMAEwATABMAEwATABMAAAAAABMAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAA7f/t/wAAAAAAAAAAAAAAABMAEwATABMAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/+3/7f/t/wAAAAAAAAAAAAAAABMAAAATABMAAAAAABMAAAAAAAAAAAAAAAAAAADt/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAEwAAAAAAAAAAAAAAAADt/wAA7f/t/wAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAATABMAAAAAAAAA7f8AAO3/7f/t/+3/7f/t/wAAAAAAABMAAAAAAAAAEwAAAAAAAAATAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAAAAAADt/+3/7f8AAAAAAAAAAAAAAAAAABMAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAO3/7f/t/wAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAEwAAABMAAAAAAAAAAAAAAAAAAADt/wAAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAAAAAAABMAEwAAAAAAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAAA7f/t/wAA7f/t/wAAAADt/wAAAADt/wAAAAAAABMAEwATABMAEwAAABMAEwATAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAAAAAABMAEwATABMAEwAAABMAEwAAABMAEwAAAO3/AAAAAO3/7f/t/+3/7f8AAO3/7f/t/+3/AAAAAAAAAAAAAAAAAAATABMAEwATABMAAAAAAAAAAAAAAAAA7f/t/+3/7f/t/+3/7f/t/+3/7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/AAAAAAAA7f8AAAAA7f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/AADt/+3/7f/t/+3/AAAAAO3/AAAAAAAA7f8AAAAAAAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAO3/AAAAAAAAAAAAAAAAEwATABMAEwATABMAEwAAABMAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAAAAAAABMAAAAAABMAEwATAAAAAAAAAAAAAAAAAAAAAADt/wAAAADt/wAAAAAAAAAAAAAAABMAEwATAAAAEwATAAAAAAAAABMAEwAAAAAAAAAAAAAAAAAAAAAA7f/t/+3/7f8AAAAA7f/t/wAAAAAAAAAAAAAAAAAAAAATABMAEwAAABMAEwATABMAAAAAAAAAAADt/wAAAAAAAO3/7f8AAAAAAADt/+3/7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAADt/+3/AAAAAAAA7f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwATABMAAAAAABMAEwATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAAAAAEwATAAAAAAAAAAAAAAAAAAAAAADt/+3/AADt/+3/AAAAAAAAAAAAAAAAAAAAAAAAEwATABMAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/+3/7f8AAO3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAABMAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/wAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAATABMAEwAAAAAAAAAAAAAAAAATAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAEwATABMAEwAAABMAEwATABMAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATABMAEwATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7f/t/wAAAADt/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/wAA7f/t/+3/AADt/+3/7f/t/+3/7f8AAO3/7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO3/7f/t/+3/7f8AAAAA7f/t/wAA7f/t/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/AAAAAAAAAAAAAO3/7f8AAAAAAAAAAAAAAAAAAAAAAADt/+3/AADt/+3/7f/t/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAATABMAEwATABMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwAAAAAAEwAAAAAAEwAAAAAAAAATABMAEwATABMAEwATABMAEwATABMAEwAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAEwAAAAAAEwATABMAEwATABMAEwATABMAEwATABMAEwAAABMAEwAAAAAAAAAAAAAAAAAAAAAAAAAAABMAAAAAAAAAAAAAABMAEwAAABMAEwAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMAEwATABMAEwATABMAEwATABMAAAAAABMAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt/+3/AADt/+3/7f/t/wAAAAAAAO3/AAAAAO3/7f/t/+3/7f8AAAAA7f/t/wAAAADt/+3/AAAAAO3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f/t/+3/7f8AAAAAAADt/+3/7f/t/+3/7f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwATAAAAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAATAAAAAAATABMAEwATABMAAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAEwATAAAAAAATABMAAAATABMAAAATABMAEwATABMAEwATABMAEwATABMAEwAAAAAAEwATABMAAAAAAAAAEwATAAAAAAAAAAAAAAAAAAAAAAATABMAEwATAAAAAAATAAAAAAATABMAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwATABMAAAAAAAAAEwAAAAAAEwATAAAAAAATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -813,6 +729,11 @@ function playBuf(buf, vol, rate = 1, t0 = 0, dur = 0, fade = 0.4, fadeIn = 0) { 
   if (dur > 0) { g.gain.setValueAtTime(vol, t + dur); g.gain.setTargetAtTime(0, t + dur, fade / 3); }   // mekano utišavanje (eksponencijalno), bez naglog prekida
   s.connect(g); g.connect(master); s.start(t); if (dur > 0) s.stop(t + dur + fade * 1.3); return true;
 }
+document.addEventListener('visibilitychange', () => {   // izlazak iz aplikacije ili druga kartica: sav zvuk staje; povratak ga nastavlja
+  if (!actx) return;
+  if (document.hidden) actx.suspend().catch(() => {}); else if (!muted) actx.resume().catch(() => {});
+});
+addEventListener('pagehide', () => { if (actx) actx.suspend().catch(() => {}); });
 function audioUnlock() {                            // mobitel dopušta zvuk tek nakon prvog dodira
   if (!actx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -865,13 +786,13 @@ const sfx = {
     if (playBuf(legoBuf, 0.65, 1, t0, 0, 0.4, 1.4)) { playBuf(legoBuf, 0.6, 1, t0 + 1.45); return; }   // tiše, uz mekan ulaz da se stopi s potresom
     for (let i = 0; i < 18; i++) sTone(t0 + Math.random() * dur, 0.18, 'triangle', 1400 + Math.random() * 1600, 1400 + Math.random() * 1600, 0.05 + Math.random() * 0.04);
   },
-  tap() {                                            // dvoklik: kucanje po staklu i šuškanje snijega
+  tap() {                                            // kucanje po staklu i šuškanje snijega
     if (!playBuf(tapBuf, 0.62, 0.96 + Math.random() * 0.08)) sTone(0, 0.12, 'sine', 1900, 1700, 0.25);   // snimljeni udarac boce po staklu (Toni), svaki put malo drugačije visine
     sNoise(0.05, 0.9, 'highpass', 4000, 6000, 0.5, 0.12, 0.15);
   },
   spin(om) {                                         // okretanje kugle: lagani šum, jači što brže
     if (!spinG) return;
-    if (endHum) { spinG.gain.setTargetAtTime(muted ? 0 : 0.012, actx.currentTime, 2.5); return; }   // na kraju ostaje samo blagi stalni šum, neovisan o prstu
+    if (endHum) { spinG.gain.setTargetAtTime(0, actx.currentTime, 0.4); return; }   // na kraju (čestitka) šuma nema: ni stalnog, ni onog uz prst
     spinG.gain.setTargetAtTime(muted ? 0 : Math.min(0.25, om * 0.05), actx.currentTime, 0.12);
   }
 };
@@ -883,20 +804,10 @@ sndIcon();
 sndBtn.addEventListener('click', () => { muted = !muted; sndIcon(); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, actx.currentTime, 0.05); });
 document.body.appendChild(sndBtn);
 function pressPahulje() {
-  if (!introDone) return;                            // za vrijeme uvoda (gradnje) dodiri ne rade ništa                           // svaki pritisak: potres i rušenje sljedećeg dijela
+  if (!introDone) return;                            // za vrijeme uvoda (gradnje) dodiri ne rade ništa; inače svaki pritisak je potres i ruši sljedeći dio
   if (!debrisIM) return;
   if (pressCount >= PRESSES) { quake(0.05); return; }
   const now = performance.now() / 1000;
-  if (false) {                                      // isključeno: kocke s poda ostaju na podu
-    const k2 = U * 0.98;
-    for (let k = 0; k < debrisCount; k++) {
-      if (dmode[k] !== 1 || dstart[k] > now) continue;
-      const i6 = k * 6, sx = dpar[i6 + 3], sz = dpar[i6 + 5], hl = Math.hypot(sx, sz) || 1;
-      dpar.set([sx + sx / hl * 0.12, floorB + k2 / 2, sz + sz / hl * 0.12], i6 + 3);   // polazi s poda
-      dstart[k] = now; dmode[k] = 2;
-      dmv.set([sx / hl * (0.3 + Math.random() * 0.3), 1.5 + Math.random() * 0.5, sz / hl * (0.3 + Math.random() * 0.3)], k * 3);
-    }
-  }
   let from, to, sinkOn;
   if (pressCount < PRESSES - 1) {                   // prvih pet: ŠPUD u petinama
     const cum = n => FRAC.slice(0, n).reduce((a, b) => a + b, 0);
@@ -906,7 +817,6 @@ function pressPahulje() {
     pavRevealAt = now + 3.5;                        // paviljon se pojavi u sredini nakon rušenja
     pavSwirlAt = now + 4.5;                         // tada 80% kocaka krene u vrtlog ispod paviljona
     crackT0 = performance.now(); crackMesh.visible = true; crackLight.visible = true;
-    lastActive = performance.now() / 1000 + 4.5;     // slijeganje se računa od trenutka kad se paviljon počne graditi
     sfx.collapse(3.2); sfx.crack(true); sfx.whoosh(3.6, 2.4); sfx.tinks(3.2, 1.9);   // rušenje, staklo, vrtlog i gradnja paviljona   // pukotina nastaje u trenutku rušenja škole
   }
   quake(QUAKE[pressCount]); sfx.thump(QUAKE[pressCount]);
@@ -992,8 +902,6 @@ function stepDebris(dt) {
   if (pressCount >= PRESSES) balanceLight(now);
   if (omMag > 0.3) lastStir = now;                  // okretanje uzburka pahulje
   if (omMag > 2) lastShake = now;                   // brzo zavrtanje podigne i snijeg s krova
-  if (omMag > 1) lastActive = now;                  // jači okret odgađa slijeganje
-  settleTick(now);
   if (pavShown && !pavGrowT0 && !roofMap && pavPos.length) { buildRoofMap(); dsettle = new Uint8Array(debrisCount); dsettleT = new Float32Array(debrisCount); }   // krovovi postoje tek kad je paviljon izgrađen
   finaleTick(now);
   const calm = Math.exp(-(now - lastStir) / 4), idle = 1 - Math.exp(-(now - lastStir) / 2);   // calm: vrtlog se smiruje (~4 s); idle: kad se ništa ne dira, pahulje se šire po disku
@@ -1054,7 +962,7 @@ function stepDebris(dt) {
         if (!dstill || dstill.length !== debrisCount) dstill = new Float32Array(debrisCount);
         const onDisk = Math.abs(dpos[ix + 1] - PLANE) < 0.05 && !(dcross && dcross[k]), slow = Math.hypot(dvel[ix], dvel[ix + 1], dvel[ix + 2]) < STILL_V;
         dstill[k] = onDisk && slow ? dstill[k] + dt : 0;   // stvarno vrijeme, i na sporijem mobitelu
-        if (dstill[k] > STILL_T) {                  // postaje dio poda: ostaje gdje je, ne reagira na okretanje, dok je dvoklik opet ne podigne
+        if (dstill[k] > STILL_T) {                  // postaje dio poda: ostaje gdje je, ne reagira na okretanje, dok je kucanje opet ne podigne
           const s = U * 0.98, up = dpos[ix + 1] >= PLANE;
           dmv[ix + 1] = 0;                          // ne klizi s ostatkom poda, ostaje točno gdje je legla
           dfl[ix] = dpos[ix]; dfl[ix + 1] = up ? PLANE + s / 2 : PLANE - s / 2; dfl[ix + 2] = dpos[ix + 2];
@@ -1069,12 +977,6 @@ function stepDebris(dt) {
     } else if (mode === 12) {                         // kraj: kocka se raspršuje od modela prema van i nestane za 10 s
       const ts = finale.ts || 0, dd = ts * (1 + 0.08 * ts);
       p.set(f0[ix] + fSide[ix] * dd, f0[ix + 1] + fSide[ix + 1] * dd, f0[ix + 2] + fSide[ix + 2] * dd);
-    } else if (mode === 11) {                         // slijeganje: pahulja klizne na svoje mjesto u podu, pa postane dio poda
-      const u = Math.min(1, (now - dglT[k]) / SETTLE_GLIDE), e2 = smoothstep(u);
-      const rr = Math.hypot(dfl[ix], dfl[ix + 2]), a = Math.atan2(dfl[ix + 2], dfl[ix]) + dmv[ix + 1] * Math.max(0, now - pavSwirlAt - 1.5);
-      const tx = rr * Math.cos(a), tz = rr * Math.sin(a);
-      p.set(dgl[ix] + (tx - dgl[ix]) * e2, dgl[ix + 1] + (dfl[ix + 1] - dgl[ix + 1]) * e2, dgl[ix + 2] + (tz - dgl[ix + 2]) * e2);
-      if (u >= 1) { dmode[k] = 5; dsnow[k] = 2; }
     } else if (mode === 5 && now > pavSwirlAt) {      // ostale kocke padnu ravno dolje i čine čvrst pod
       if (dsnow[k] !== 2) { dsnow[k] = 2; dvel.set([dpos[ix], dpos[ix + 1], dpos[ix + 2]], ix); }   // polazni položaj
       const t5 = Math.min(1, Math.max(0, (now - pavSwirlAt) / 2.4)), wx = 1 - (1 - t5) * (1 - t5), fall = wx, dip = 0.035 * Math.sin(Math.PI * t5);   // bez zastoja: kreće odmah, bez nasumične pauze
@@ -1195,201 +1097,23 @@ function step(dt, t) {
   stepDebris(dt, t);
 }
 
-// ---------- način rada, veličina, boja ----------
-let mode = 'pah', curSize = 1, curColor = DEF_COL;   // proba: samo Pahulje
-const modeBtns = { pah: 'mPah', grad: 'mGrad', bris: 'mBris', boj: 'mBoj' };
-const hint = document.getElementById('hint');
-const HINTS = {
-  pah: 'Svaki pritisak na Pahulje je potres i ruši još jedan dio zgrade.',
-  grad: 'Dodaj: kratak dodir stavlja kocku na tlo ili na stranu druge kocke.',
-  bris: 'Briši: kratak dodir na kocku je uklanja.',
-  boj: 'Boji: kratak dodir na kocku mijenja joj boju u odabranu.'
-};
-let hintT = null;
-function showHint(t) {
-  hint.textContent = t; hint.classList.remove('off');
-  clearTimeout(hintT); hintT = setTimeout(() => hint.classList.add('off'), 6000);
-}
-function setMode(m) {
-  mode = m;
-  if (m === 'pah') pressPahulje();
-  for (const k in modeBtns) document.getElementById(modeBtns[k]).classList.toggle('on', k === m);
-  showHint(HINTS[m]);
-}
-for (const k in modeBtns) document.getElementById(modeBtns[k]).addEventListener('click', () => setMode(k));
-function setSize(id) {
-  curSize = SIZES[id];
-  for (const k in SIZES) document.getElementById(k).classList.toggle('on', k === id);
-}
-for (const k in SIZES) document.getElementById(k).addEventListener('click', () => setSize(k));
-
-const palEl = document.getElementById('pal'), bcolBtn = document.getElementById('bcol');
-function setColourUI(col) {
-  curColor = col; bcolBtn.style.background = col;
-  palEl.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.c === col));
-}
-for (const [col, name] of PRE) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.style.background = col; b.title = name; b.dataset.c = col;
-  b.addEventListener('click', e => {
-    e.stopPropagation();
-    setColourUI(col); palEl.classList.remove('open');
-    if (mode === 'pah' || mode === 'bris') setMode('grad');
-  });
-  palEl.appendChild(b);
-}
-bcolBtn.addEventListener('click', e => { e.stopPropagation(); palEl.classList.toggle('open'); });
-document.addEventListener('click', e => { if (!palEl.contains(e.target) && e.target !== bcolBtn) palEl.classList.remove('open'); });
-setColourUI(DEF_COL);
-setSize('s1');
-
-// ---------- Poništi i Obriši sve ----------
-let hist = [];
-function snapshot() { return { dodano: userCubes.map(c => [c.x, c.y, c.z, c.s, c.c]), obrisano: modelCells.filter(c => !c.alive && !c.debris).map(c => c.id) }; }
-let saveT = null;
-function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(save, 800); }
-
-document.getElementById('undo').addEventListener('click', () => {
-  const h = hist.pop(); if (!h) return;
-  if (h.type === 'add') removeCube(h.c);
-  else if (h.type === 'rem') place(...h.d);
-  else if (h.type === 'paint') setColour(h.c, h.prev);
-  else if (h.type === 'remM') reviveModel(modelById[h.id]);
-  else if (h.type === 'multi') { h.st.dodano.forEach(d => place(...d)); h.st.obrisano.forEach(id => removeModel(modelById[id])); }
-  scheduleSave();
-});
-document.getElementById('clear').addEventListener('click', () => {
-  if (!userCubes.length && !modelCells.some(c => !c.alive && !c.debris)) return;
-  const st = snapshot();
-  userCubes.slice().forEach(removeCube);
-  modelCells.forEach(reviveModel);
-  hist = [{ type: 'multi', st }];
-  scheduleSave();
-});
-const ghostBtn = document.getElementById('ghost');
-ghostBtn.addEventListener('click', () => {
-  ghostGroup.visible = !ghostGroup.visible;
-  ghostBtn.classList.toggle('on', ghostGroup.visible);
-});
-
-// ---------- dodir: Dodaj, Briši, Boji ----------
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-controls.addEventListener('start', () => { if (pressCount < PRESSES) { if (introDone && debrisIM) sfx.tap(); pressPahulje(); } });   // u odbrojavanju svaki pritisak uz tutnju daje i kuckanje po staklu   // svaki zoom ili okretanje pokreće jedan pritisak
+// ---------- dodir: pritisci u odbrojavanju i kuckanje po staklu ----------
+controls.addEventListener('start', () => { if (pressCount < PRESSES) { if (introDone && debrisIM) sfx.tap(); pressPahulje(); } });   // u odbrojavanju svaki pritisak uz tutnju daje i kuckanje po staklu
 let down = null;
 const tapPtrs = new Set();
 canvas.addEventListener('pointerdown', e => { tapPtrs.add(e.pointerId); if (tapPtrs.size > 1) { if (down) down.multi = true; return; } down = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false }; });
 canvas.addEventListener('pointercancel', e => { tapPtrs.delete(e.pointerId); if (!tapPtrs.size) down = null; });
 canvas.addEventListener('pointerup', e => {
   tapPtrs.delete(e.pointerId);
-  if (mode !== 'pah') return;                  // proba: gradnja i brisanje isključeni
   if (!down) return;
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, multi = down.multi;
   if (tapPtrs.size) return;                    // još je neki prst na ekranu: čekamo da se svi dignu
   down = null;
   if (moved > 8 || dt > 400 || multi) return;  // povlačenje, zoom, dugi pritisak ili dva prsta: nema udarca
   if (pressCount >= PRESSES && debrisIM && pavShown && !pavGrowT0 && performance.now() / 1000 > pavSwirlAt + 2.5) tapGlobe();   // jedan kratak dodir = udarac po staklu, tek kad su paviljon i kajzerica izgrađeni i pod složen
-  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  if (mode === 'pah') return;                     // sljedeći protres: još se dogovaramo
-  const targets = [...userCubes.map(c => c.mesh), cutDisc, ...(ghostGroup.visible ? topIMs : [])];
-  const hit = ray.intersectObjects(targets, false)[0];
-  if (!hit) return;
-  if (hit.object.isInstancedMesh) {
-    if (hit.instanceId % 2 === 1) return;                 // donja zrcalna polovica se ne dira
-    const mc = hit.object.userData.cells[hit.instanceId >> 1];
-    if (mode === 'bris') { removeModel(mc); hist.push({ type: 'remM', id: mc.id }); scheduleSave(); return; }
-    if (mode === 'boj') return;                            // boja se mijenja samo na dodanim kockama
-  }
-  const onDisc = hit.object === cutDisc;
-  if (mode === 'bris') {
-    if (onDisc) return;
-    const c = hit.object.userData.cube;
-    removeCube(c); hist.push({ type: 'rem', d: [c.x, c.y, c.z, c.s, c.c] });
-    scheduleSave(); return;
-  }
-  if (mode === 'boj') {
-    if (onDisc) return;
-    const c = hit.object.userData.cube;
-    if (c.c === curColor) return;
-    hist.push({ type: 'paint', c, prev: c.c }); setColour(c, curColor);
-    scheduleSave(); return;
-  }
-  // dodaj: isto kao u aplikaciji, mreža prema veličini kocke, provjera preklapanja
-  const p = hit.point;
-  const X = p.x / U + CX, Y = -p.z / U + CY, Z = p.y / U;     // točka u metrima
-  const n = onDisc ? { x: 0, y: 1, z: 0 } : hit.face.normal;  // strana na koju gledamo
-  const nx = n.x, ny = -n.z, nz = n.y;                         // ista normala u metrima
-  const EPS = 0.5, s = curSize;   // pola metra van strane: uvijek pogodi središte susjedne kocke
-  const x = Math.floor((X + nx * EPS) / s + 1e-9) * s;
-  const y = Math.floor((Y + ny * EPS) / s + 1e-9) * s;
-  let z = Math.floor((Z + nz * EPS) / s + 1e-9) * s;
-  if (z < 0) z = 0;
-  const c = place(x, y, z, s, curColor);
-  if (c) { hist.push({ type: 'add', c }); scheduleSave(); }
 });
-
-// ---------- spremanje (po posjetitelju) ----------
-const LS_KEY = 'spud-bozic-kocke-2', OLD_KEY = 'spud-bozic-kocke';
-function normalize(list) {
-  return (Array.isArray(list) ? list : []).map(c => {
-    if (!Array.isArray(c)) return null;
-    // stari format (3 m mreža: i, j, k)
-    if (c.length === 3 && c.every(Number.isInteger)) return [c[0] * 3, -c[2] * 3, c[1] * 3, 3, DEF_COL];
-    if (c.length === 5 && c.slice(0, 4).every(Number.isFinite) && [0.5, 1, 3].includes(c[3]) && /^#[0-9a-f]{6}$/i.test(c[4])) return c;
-    return null;
-  }).filter(Boolean);
-}
-function loadLocal() {
-  try {
-    const a = localStorage.getItem(LS_KEY);
-    if (a) return normalize(JSON.parse(a));
-    return normalize(JSON.parse(localStorage.getItem(OLD_KEY) || '[]'));
-  } catch (e) { return []; }
-}
-function saveLocal(st) { try { localStorage.setItem('spud-bozic-kocke-3', JSON.stringify(st)); } catch (e) {} }
-function loadState() {
-  try {
-    const a = localStorage.getItem('spud-bozic-kocke-3');
-    if (a) { const o = JSON.parse(a); return { dodano: normalize(o.dodano), obrisano: Array.isArray(o.obrisano) ? o.obrisano : [] }; }
-  } catch (e) {}
-  return { dodano: loadLocal(), obrisano: [] };   // stari zapis (samo dodane kocke)
-}
-function applyState(st) {               // model uvijek počinje cijel; spremaju se samo dodane kocke
-  userCubes.slice().forEach(removeCube);
-  st.dodano.forEach(d => place(...d));
-}
-let dbRef = null, userId = null;
-async function save() {
-  const st = snapshot();
-  saveLocal(st);
-  if (dbRef && userId) {
-    try { await dbRef.doc('data/users/' + userId + '/gradnja/zadnja').set({ dodano: st.dodano, obrisano: st.obrisano, verzija: 3, spremljeno: new Date().toISOString() }); } catch (e) {}
-  }
-}
-try {                                              // brišu se samo spremljene dodane kocke iz lokalne memorije (obrisani dijelovi modela ostaju)
-  const a = localStorage.getItem('spud-bozic-kocke-3');
-  if (a) { const o = JSON.parse(a); localStorage.setItem('spud-bozic-kocke-3', JSON.stringify({ dodano: [], obrisano: Array.isArray(o.obrisano) ? o.obrisano : [] })); }
-  localStorage.removeItem('spud-bozic-kocke-2'); localStorage.removeItem('spud-bozic-kocke');
-} catch (e) {}
-modelReady.then(() => { applyState(loadState()); document.getElementById('loading').style.display = 'none'; });
-
-(async () => {
-  try {
-    await modelReady;
-    const cap = await window.claude?.use?.('db');
-    const usr = await window.claude?.use?.('user');
-    if (cap && usr) {
-      dbRef = cap;
-      userId = await usr.id();
-      const snap = await cap.doc('data/users/' + userId + '/gradnja/zadnja').get();
-      if (snap.exists) {
-        const d = snap.data();
-        const st = { dodano: normalize(d.dodano || d.kocke || []), obrisano: Array.isArray(d.obrisano) ? d.obrisano : [] };
-        applyState(st); saveLocal(st);
-      }
-    }
-  } catch (e) { /* bez spremanja na poslužitelju radi se lokalno */ }
-})();
+document.getElementById('mPah').addEventListener('click', pressPahulje);   // gumb s brojem pritisaka radi isto kao dodir kugle
+modelReady.then(() => { document.getElementById('loading').style.display = 'none'; });
 
 // ---------- info, petlja ----------
 const overlay = document.getElementById('overlay');
