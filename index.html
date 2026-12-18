@@ -91,7 +91,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.45</p>
+  <p>Verzija 2.46</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
 </div></div>
@@ -138,6 +138,22 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
+const APP_VER = '2.46';
+{                                                   // provjera nove verzije: dok je početni ekran, pročitaj najnoviju datoteku s mreže (mimo predmemorije); ako je novija, učitaj je
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d > 0; } return false; };
+  let checking = false;
+  const check = async () => {
+    if (checking || entered || !/^https?:$/.test(location.protocol) || /[?&]v=/.test(location.search)) return;
+    checking = true;
+    try {
+      const r = await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' });
+      const m = (await r.text()).match(/<p>Verzija ([0-9.]+)<\/p>/);
+      if (m && newer(APP_VER, m[1]) && !entered) location.replace(location.pathname + '?v=' + m[1]);
+    } catch (e) { /* bez mreže ili u okviru koji to ne dopušta: ostaje ova verzija */ }
+    checking = false;
+  };
+  check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
 const BUILD_T = 3;                                  // uvod: gradnja ŠPUD-a traje 3 s
 let maxZ = 0; window.SPUD_DATA.kocke.forEach(c => { maxZ = Math.max(maxZ, c[2] + c[3]); });
 {                                                   // gumb Uđi: otključa zvuk (mobitel to traži) i pokrene uvod
