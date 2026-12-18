@@ -71,7 +71,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.58</p>
+  <p>Verzija 2.60</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
 </div></div>
@@ -113,7 +113,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.58';
+const APP_VER = '2.60';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';
@@ -482,7 +482,7 @@ const SNOW_G = 0.4, INERT = 0.9, HEAVY_K = 0.8;
 const SPEED_BY = { '#ebb92e': 1.0, '#dca626': 0.9, '#f0e9d9': 0.22, '#27343b': 1.3, '#9fc3dc': 0.2, '#8b4433': 1.1, '#8e897d': 0.8, '#4b3324': 1.2 };   // faktor brzine padanja po boji                   // INERT: koliko zakretanje kugle utječe na podignute kocke
 let wPrev = null, wPrevT = 0, wOm = [0, 0, 0];                                 // pahuljice padaju sporije od prave teže
 let dkick = null;                                    // pahuljice koje je kucanje uzburkalo: polove privlače, pa se vraćaju prema sredini
-let tapCount = 0, crackTip = null, lastStir = 0, lastShake = 0, cPrev = null, cPrevT = 0, omTot = [0, 0, 0];   // omTot: okretanje kugle u odnosu na gledatelja (prst ili gumb)
+let tapCount = 0, crackTip = null, crackTipB = null, lastStir = 0, lastShake = 0, cPrev = null, cPrevT = 0, omTot = [0, 0, 0];   // omTot: okretanje kugle u odnosu na gledatelja (prst ili gumb)
 let balT = 0, dbalT = null, dcross = null;                          // ravnoteža: lebdeće bijele i plave pahulje pola gore, pola dolje
 function balanceLight(now) {                        // svaka boja posebno: pahulje pola iznad, pola ispod diska
   if (now - balT < 2) return; balT = now;
@@ -530,10 +530,13 @@ function buildRoofMap() {
   }
 }
 
-function extendCrack() {                             // pukotina se produlji za još jednu dužinu, od kraja glavne
+function extendCrack() {                             // pukotina se produlji s oba kraja: s vrha glavne pukotine i s njezina početka (u suprotnom smjeru)
   sfx.crack(false);
-  const tip = crackTip || crackPaths[0], last = tip[tip.length - 1];   // nastavlja se od vrha zadnjeg produljenja
-  crackTip = crackPath(last.t, last.p, last.a, 60, 0.02); crackPaths.push(crackTip);
+  const m0 = crackPaths[0][0];
+  const tipA = crackTip || crackPaths[0], lastA = tipA[tipA.length - 1];       // jedan kraj nastavlja od vrha zadnjeg produljenja
+  const tipB = crackTipB || [{ t: m0.t, p: m0.p, a: m0.a + Math.PI, w: m0.w }], lastB = tipB[tipB.length - 1];   // drugi kraj kreće od početka glavne pukotine prema suprotnoj strani
+  crackTip = crackPath(lastA.t, lastA.p, lastA.a, 36, 0.02); crackPaths.push(crackTip);
+  crackTipB = crackPath(lastB.t, lastB.p, lastB.a, 36, 0.02); crackPaths.push(crackTipB);
   crackFrom = crackVerts;
   crackGeo.dispose(); crackGlowGeo.dispose();
   crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5);
@@ -1135,7 +1138,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') overlay.classList.rem
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---------- poticaj na kucanje: ako nitko ne kuca, nakon nekoliko sekundi kratka uputa i treptaj na staklu; nestaje pri prvom udarcu ----------
-const HINT_WAIT = 8, GLINT_EVERY = 6;                // sekunde od trenutka kad kucanje postane moguće
+const HINT_WAIT = 18, GLINT_EVERY = 6;                // sekunde od trenutka kad kucanje postane moguće
 let hintEl = null, glintEl = null, hintUnlockAt = 0, hintGone = false, nextGlint = 0;
 function hintTick(t) {
   if (hintGone) return;
