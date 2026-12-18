@@ -91,7 +91,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.48</p>
+  <p>Verzija 2.52</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026 Toni Lončar · CC BY-NC</p>
 </div></div>
@@ -138,7 +138,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.48';
+const APP_VER = '2.52';
 {                                                   // provjera nove verzije: dok je početni ekran, pročitaj najnoviju datoteku s mreže (mimo predmemorije); ako je novija, učitaj je
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d > 0; } return false; };
   let checking = false;
@@ -735,7 +735,7 @@ function endTick(ts) {                               // ts: vrijeme od pucanja k
   }
   E.im.instanceMatrix.needsUpdate = true;
   if (te > 1.2 && !E.text) {                        // kraj: čestitka
-    E.text = true; const tx = document.createElement('div');
+    E.text = true; endHum = true; const tx = document.createElement('div');
     tx.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(86vw,520px);text-align:center;color:#eef1f5;font:500 24px/1.45 system-ui,sans-serif;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.6)';
     tx.innerHTML = 'Neke stvari nisu u našim rukama... ali čaše jesu.<div style="margin-top:14px;font-size:44px;line-height:1.2">🥂</div>';
     document.body.appendChild(tx); requestAnimationFrame(() => { tx.style.opacity = '1'; });
@@ -842,6 +842,7 @@ function sTone(t0, dur, type, f0, f1, vol, attack = 0.003) {      // ton s ovojn
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
+let endHum = false;                                // nakon čestitke: stalni blagi šum umjesto šuma koji prati okretanje
 const sfx = {
   thump(a) {                                         // pritisci 5–2: početak snimljenog potresa (udarac i malo tutnja), jače i dulje sa svakim pritiskom
     if (playBuf(rumBuf, Math.min(1, 0.45 + a * 1.4), 1, 0, 1.1 + a * 2.5, 2.0)) return;   // udarac i tutanj, pa dugo mekano utišavanje dok kocke padaju
@@ -870,6 +871,7 @@ const sfx = {
   },
   spin(om) {                                         // okretanje kugle: lagani šum, jači što brže
     if (!spinG) return;
+    if (endHum) { spinG.gain.setTargetAtTime(muted ? 0 : 0.012, actx.currentTime, 2.5); return; }   // na kraju ostaje samo blagi stalni šum, neovisan o prstu
     spinG.gain.setTargetAtTime(muted ? 0 : Math.min(0.25, om * 0.05), actx.currentTime, 0.12);
   }
 };
@@ -1272,7 +1274,7 @@ ghostBtn.addEventListener('click', () => {
 
 // ---------- dodir: Dodaj, Briši, Boji ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-controls.addEventListener('start', () => { if (pressCount < PRESSES) pressPahulje(); });   // svaki zoom ili okretanje pokreće jedan pritisak
+controls.addEventListener('start', () => { if (pressCount < PRESSES) { if (introDone && debrisIM) sfx.tap(); pressPahulje(); } });   // u odbrojavanju svaki pritisak uz tutnju daje i kuckanje po staklu   // svaki zoom ili okretanje pokreće jedan pritisak
 let down = null;
 const tapPtrs = new Set();
 canvas.addEventListener('pointerdown', e => { tapPtrs.add(e.pointerId); if (tapPtrs.size > 1) { if (down) down.multi = true; return; } down = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false }; });
