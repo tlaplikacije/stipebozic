@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <!--
 =====================================================================
-STIPE BOŽIĆ, interaktivna blagdanska čestitka
-© 2026 Toni Lončar · Licenca: CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr
+BLAGDANSKA ČESTITKA za sve koji su dio ŠPUD-ove priče, interaktivna
+© 2026 2027 Toni Lončar · Licenca: CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr
 (vrijedi za sve osim dijelova drugih autora navedenih dolje)
+Izrađeno pomoću AI alata.
 =====================================================================
 
 IZVORI I LICENCE (zasluge / credits)
@@ -28,7 +29,7 @@ ZVUKOVI
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Stipe Božić</title>
+<title>Blagdanska čestitka</title>
 <meta name="claude:search" content="Interaktivna blagdanska čestitka: snježna kugla sa zgradom ŠPUD-a od kockica, koja se ruši i pretvara u snijeg, a iz njega nastaju Kineski paviljon i kajzerica. Prstom ili mišem se kugla okreće i kucka po staklu, sat ide prema ponoći, a onda kugla pukne i pojavi se čestitka. Tamna pozadina, 3D prikaz, zvuk.">
 <style>
 #enter,#enter:focus,#enter:active,#enter:focus-visible{outline:none!important;-webkit-tap-highlight-color:transparent;box-shadow:none}
@@ -64,9 +65,9 @@ html,body{-webkit-tap-highlight-color:transparent}
     border: 1px solid #4a5260; border-radius: 12px; padding: 12px 22px; cursor: pointer;
   }
   #flip[hidden] { display: none; }
-  body.preenter:not(.entered) #snd, body.preenter:not(.entered) #rotm, body.preenter:not(.entered) #sat, body.preenter:not(.entered) #sig { visibility: hidden; }   /* prije Uđi: samo obris kugle i gumb */
+  body.preenter:not(.entered) #snd, body.preenter:not(.entered) #rotm, body.preenter:not(.entered) #sat { visibility: hidden; }   /* prije Uđi: samo obris kugle, gumb i "i" */
   #bar #mPah, #bar #mPah.on { font: 600 28px system-ui, sans-serif; min-width: 64px; padding: 10px 22px; border-radius: 12px; color: #e8e8e8; background: rgba(29,33,41,.82); border: 1px solid #4a5260; }   /* odbrojavanje: veći brojevi, tamno polje kao gumb Kajzerica */
-  #sig { position: fixed; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-size: 11px; color: #8a8f99; z-index: 5; }
+  #sig { position: fixed; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-size: 11px; color: #8a8f99; z-index: 22; }   /* ispred snijega */
   #info {
     width: 19px; height: 19px; border-radius: 50%; border: 1px solid #8a8f99; background: transparent;
     color: #8a8f99; font: italic 600 12px Georgia, serif; line-height: 17px; padding: 0; cursor: pointer;
@@ -77,20 +78,26 @@ html,body{-webkit-tap-highlight-color:transparent}
     position: relative; background: #1d2129; color: #e8e8e8; border: 1px solid #343a46; border-radius: 14px;
     width: min(340px, 86vw); padding: 26px 26px 22px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.5);
   }
-  #dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
+  #dialog h2 + p { margin-top: 0; }
+  #dialog .nl span, #dialog .nl a { white-space: nowrap; }   /* jedan redak; na vrlo uskom ekranu licenca cijela prijeđe u drugi */
+  #dialog .nl { margin-right: -14px; }
+  #dialog h2 { margin: 0 0 2px; font-size: 19px; font-weight: 600; }
   #dialog p { margin: 6px 0; font-size: 13.5px; color: #cdd2db; }
   #kucni, #kajzhint { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 5; color: #e8ecf2; font: 400 20px/1.3 system-ui, sans-serif; letter-spacing: .03em; opacity: 0; transition: opacity 1.5s; pointer-events: none; text-shadow: 0 2px 12px rgba(0,0,0,.7); white-space: nowrap; }
   #cestitka { position: fixed; left: 50%; top: 35%; transform: translate(-50%, -50%); z-index: 20; width: 92vw; text-align: center; color: #eef2f8; font: 400 min(7.6vw, 5.2vh, 40px)/1.5 system-ui, sans-serif; letter-spacing: .01em; opacity: 0; transition: opacity 2s; pointer-events: none; text-shadow: 0 2px 16px rgba(8,10,14,.7); }
   @media (min-aspect-ratio: 1/1) { #cestitka { top: 25%; } }
-  #sigBox { display: flex; align-items: center; white-space: nowrap; }
-  #about { background: none; border: 0; padding: 8px 0; margin: -8px 0; font: inherit; color: #b4bac5; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  #about::before { content: '·'; display: inline-block; padding: 0 4px; color: #8a8f99; }
-  #about[hidden] { display: none; }
+  #sigSvg { position: absolute; right: 9.5px; bottom: 9.5px; width: 1px; height: 1px; overflow: visible; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  #sigSvg text { font-size: 11px; fill: #b9bfca; stroke: rgba(9,11,16,.8); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; } #sigSvg #about text { fill: #f4f6fa; }
+  #sigSvg rect { fill: transparent; } #sigSvg g { outline: none; -webkit-tap-highlight-color: transparent; } #sigSvg.on rect { pointer-events: all; cursor: pointer; }
+  #sigSvg #about:focus-visible text { text-decoration: underline; }
+  #info { position: relative; }
+  body.sigopen #kucni, body.sigopen #kajzhint { opacity: 0 !important; transition-duration: .3s; }   /* potpis i uputa se ne preklapaju */
   #overlay { z-index: 40 !important; }
   #dialog { box-sizing: border-box; width: min(88vw, 380px) !important; max-height: 80vh; overflow-y: auto; text-align: left; line-height: 1.45; }
   #dialog p { margin: 11px 0; } #dialog small { font-size: 12.5px; color: #9aa1ad; }
   #dialog a { color: #cfe0ff; text-underline-offset: 2px; }
-  #dialog details { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 10px; font-size: 13.5px; color: #cdd2db; }
+  #dialog .ai { margin: 14px 0 0; border-top: 1px solid rgba(255,255,255,.12); padding-top: 13px; font-size: 13.5px; color: #cdd2db; }
+  #dialog details { margin-top: 5px; font-size: 13.5px; color: #cdd2db; }
   #dialog summary { cursor: pointer; padding: 4px 0; -webkit-tap-highlight-color: transparent; }
   #dialog ul { margin: 6px 0 0; padding-left: 17px; font-size: 12.5px; color: #9aa1ad; } #dialog li { margin: 5px 0; }
   #close { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #8a8f99; font-size: 17px; cursor: pointer; padding: 4px 6px; }
@@ -107,14 +114,15 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="bar">
   <button id="mPah" class="on" hidden>5</button>
 </div>
-<div id="sig"><div id="sigBox"><span id="sigTxt" hidden>© 2026 Toni Lončar · CC BY-NC-ND 4.0</span><button id="about" hidden>o čestitki</button></div><button id="info" aria-label="Informacije">i</button></div>
+<div id="sig"><svg id="sigSvg"></svg><button id="info" aria-label="Informacije">i</button></div>
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
-  <h2>Stipe Božić</h2>
-  <p>Verzija 3.25</p>
-  <p>Blagdanska čestitka za sve koji su dio ŠPUD-ove priče.</p>
-  <p>© 2026 Toni Lončar · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
+  <h2>Blagdanska čestitka</h2>
+  <p>za sve koji su dio ŠPUD-ove priče</p>
+  <p>Verzija 3.39</p>
+  <p class="nl"><span>© 2026 2027 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
+  <p class="ai">Izrađeno pomoću AI alata</p>
   <details><summary>Izvori i licence</summary>
     <p>3D prikaz<br><small><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, autori Ricardo Cabello (mrdoob) i suradnici, licenca MIT</small></p>
     <p>Zvukovi s <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabaya</a><br><small>Skraćeni i obrađeni, uvjeti Pixabay Content License.</small></p>
@@ -126,6 +134,7 @@ html,body{-webkit-tap-highlight-color:transparent}
       <li>Kucanje: „Bottle Glass Hit 3”, <a href="https://pixabay.com/users/soundreality" target="_blank" rel="noopener">SoundReality</a></li>
       <li>Pucanje stakla: „Glass Breaking”, <a href="https://pixabay.com/users/dragon-studio" target="_blank" rel="noopener">DRAGON-STUDIO</a></li>
     </ul>
+    <p>Analitika: vlastita, bez osobnih podataka</p>
   </details>
 </div></div>
 
@@ -3866,7 +3875,16 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '3.25';
+const APP_VER = '3.39';
+// ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
+const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
+const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
+function countEvent(ev) {
+  if (!COUNTER_URL || !/^https?:$/.test(location.protocol)) return;
+  try {                                            // tihi zahtjev u pozadini; ako ne prođe (nema mreže, blokator), aplikacija radi dalje
+    fetch(COUNTER_URL + (COUNTER_URL.includes('?') ? '&' : '?') + 'a=' + encodeURIComponent(COUNTER_APP) + '&e=' + ev + '&v=' + APP_VER, { mode: 'no-cors', keepalive: true, credentials: 'omit' }).catch(() => {});
+  } catch (e) { /* ništa */ }
+}
 {                                                   // provjera nove verzije: dok je početni ekran, pročitaj najnoviju datoteku s mreže (mimo predmemorije); ako je novija, učitaj je
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d > 0; } return false; };
   let checking = false;
@@ -3882,7 +3900,7 @@ const APP_VER = '3.25';
     } catch (e) { /* bez mreže ili u okviru koji to ne dopušta: ostaje ova verzija */ }
     checking = false; return false;
   };
-  check();
+  check().then(reloading => { if (!reloading) countEvent('pristup'); });   // posjet se broji tek kad se zna da se stranica neće ponovno učitati
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 const BUILD_T = 3;                                  // uvod: gradnja ŠPUD-a traje 3 s
@@ -4686,7 +4704,7 @@ function endTick(ts) {                               // ts: vrijeme od pucanja k
   E.im.instanceMatrix.needsUpdate = true;
   zdrTick(te);
   if (te > ZDR_TEXT && !E.text) {                   // kraj: čaše su složene, pojavi se čestitka
-    E.text = true; endHum = true;
+    E.text = true; endHum = true; countEvent('kraj');
     const tx = document.createElement('div'); tx.id = 'cestitka'; tx.innerHTML = 'Neke stvari nisu<br>u našim rukama...<br>ali čaše jesu.';
     document.body.appendChild(tx); requestAnimationFrame(() => { tx.style.opacity = '1'; });
     {                                               // lagani snijeg pada preko čestitke
@@ -5453,21 +5471,53 @@ modelReady.then(() => { document.getElementById('loading').style.display = 'none
 
 // ---------- info, petlja ----------
 const overlay = document.getElementById('overlay');
-{                                                   // dolje desno samo "i": dodir pokaže ili sakrije potpis
-  const sigTxt = document.getElementById('sigTxt'), about = document.getElementById('about');
-  document.getElementById('info').addEventListener('click', () => {
-    sigTxt.hidden = !sigTxt.hidden; about.hidden = sigTxt.hidden;   // prvi dodir pokaže potpis i uz njega "o čestitki", drugi ih sakrije
+{                                                   // dolje desno samo "i": dodir iz njega izvuče potpis, kose redove koji se prema kutu skraćuju i sami čine trokut; drugi dodir (ili 7 s mira) uvuče ih natrag
+  const ROWS = ['impresum', 'CC BY-NC-ND 4.0', '© 2026 2027 Toni Lončar', 'Čestitka za sve u ŠPUD-ovoj priči'], PITCH = 17;   // od kuta prema van; duljine su prirodne, slova se ne razmiču
+  const svg = document.getElementById('sigSvg'), g2 = document.createElement('canvas').getContext('2d'); g2.font = '11px ' + getComputedStyle(document.body).fontFamily;
+  const el = (n, at, up) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in at) e.setAttribute(k, at[k]); up.appendChild(e); return e; };
+  const W = ROWS.map(t => g2.measureText(t).width), D0 = Math.max(...W.map((w, k) => w / 2 - 10.4 - k * PITCH));   // najmanja udaljenost na kojoj svi redovi stanu u kut
+  const rows = ROWS.map((t, k) => {
+    const g = el('g', k ? {} : { id: 'about', role: 'button', 'aria-label': 'Impresum' }, svg);
+    el('rect', k ? { x: -W[k] / 2 - 8, y: -PITCH / 2, width: W[k] + 16, height: PITCH } : { x: -W[k] / 2 - 8, y: -10, width: W[k] + 16, height: 21 }, g);   // veće, nevidljivo područje za prst
+    el('text', { 'text-anchor': 'middle', y: 3.9 }, g).textContent = t; return g;
   });
+  const about = rows[0];
+  let open = false, P = 0, raf = 0, prev = 0, sigTimer = 0;
+  const draw = () => {
+    rows.forEach((g, k) => {                        // prvi izađe red do "i", svaki sljedeći iz prethodnog prema van; nestaju obrnutim redom
+      const a = k * 0.21, u = Math.min(1, Math.max(0, (P - a) / (1 - (rows.length - 1) * 0.21))), e = 1 - Math.pow(1 - u, 3);
+      const d0 = k ? D0 + (k - 1) * PITCH : 0, s0 = k ? W[k - 1] / W[k] : 0.15, d = (d0 + (D0 + k * PITCH - d0) * e) * Math.SQRT1_2;
+      g.setAttribute('transform', `translate(${(-d).toFixed(2)} ${(-d).toFixed(2)}) rotate(-45) scale(${(s0 + (1 - s0) * e).toFixed(3)})`); g.style.opacity = (e * e).toFixed(3);
+    });
+    svg.style.visibility = P > 0 ? 'visible' : 'hidden';
+  };
+  const step = now => { const dt = Math.min(0.05, Math.max(0, now - prev) / 1000); prev = now; P = open ? Math.min(1, P + dt / 1.25) : Math.max(0, P - dt / 0.95); draw(); raf = P === (open ? 1 : 0) ? 0 : requestAnimationFrame(step); };
+  const sigSet = on => {
+    open = on; svg.classList.toggle('on', on); document.body.classList.toggle('sigopen', on); about.setAttribute('tabindex', on ? '0' : '-1');
+    if (!raf) { prev = performance.now(); raf = requestAnimationFrame(step); } sigWait();
+  };
+  const sigWait = () => {                           // sam se uvuče nakon 7 s; dok je otvoren prozorčić, čeka
+    clearTimeout(sigTimer); if (!open) return;
+    sigTimer = setTimeout(() => { if (overlay.classList.contains('open')) sigWait(); else sigSet(false); }, 7000);
+  };
+  draw(); about.setAttribute('tabindex', '-1');
+  document.getElementById('info').addEventListener('click', () => sigSet(!open));
+  document.addEventListener('pointerdown', e => {   // dodir izvan potpisa uvuče ga natrag; ako je to bilo po kugli, taj dodir ne kuca i ne okreće
+    if (!open || overlay.classList.contains('open') || (e.target.closest && e.target.closest('#sigSvg, #info'))) return;
+    sigSet(false); if (e.target === canvas) e.stopPropagation();
+  }, true);
   about.addEventListener('click', () => overlay.classList.add('open'));
-  let sigN = 0, sigT = 0;                           // skriveno: 10 brzih dodira na potpis vrati (ili opet sakrije) gumbe za zvuk i os
-  sigTxt.style.cursor = 'pointer'; sigTxt.style.userSelect = 'none'; sigTxt.style.webkitTapHighlightColor = 'transparent';
-  sigTxt.addEventListener('click', () => {
+  about.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') overlay.classList.add('open'); });
+  let sigN = 0, sigT = 0;                           // skriveno: 10 brzih dodira na ime ili licencu vrati (ili opet sakrije) gumbe za zvuk i os
+  rows.slice(1).forEach(g => g.addEventListener('click', () => {
+    sigWait();
     const t = performance.now(); sigN = t - sigT < 1500 ? sigN + 1 : 1; sigT = t;
     if (sigN < 10 || finale) return;
     sigN = 0;
     const show = sndBtn.style.display === 'none';
     sndBtn.style.display = show ? '' : 'none'; rotBtn.style.display = show ? 'flex' : 'none';
-  });
+  }));
+  new MutationObserver(() => { if (!overlay.classList.contains('open')) sigWait(); }).observe(overlay, { attributes: true, attributeFilter: ['class'] });   // nakon zatvaranja prozorčića odbrojavanje kreće iznova
 }
 document.getElementById('close').addEventListener('click', () => overlay.classList.remove('open'));
 overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
