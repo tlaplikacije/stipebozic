@@ -92,6 +92,8 @@ html,body{-webkit-tap-highlight-color:transparent}
   #sigSvg #about:focus-visible text { text-decoration: underline; }
   #info { position: relative; }
   #flip { top: auto; bottom: var(--fb, 14%); left: var(--fx, 50%); white-space: nowrap; }   /* tipka Kajzerica / Kineski paviljon: ispod kugle, prati je kao sat (satPlace) */
+  #flip { transition: opacity .3s; animation: flipIn 1.2s; } @keyframes flipIn { from { opacity: 0; } }
+  body.sigopen #flip { opacity: 0; pointer-events: none; }   /* dok je potpis otvoren, tipka se skloni kao i upute */
   body.flipon #kucni, body.flipon #kajzhint { bottom: calc(var(--fb, 14%) + 68px); left: var(--fx, 50%); }   /* kad je tipka vidljiva, uputa je iznad nje */
   body.sigopen #kucni, body.sigopen #kajzhint { opacity: 0 !important; transition-duration: .3s; }   /* potpis i uputa se ne preklapaju */
   #overlay { z-index: 40 !important; }
@@ -121,7 +123,7 @@ html,body{-webkit-tap-highlight-color:transparent}
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Blagdanska čestitka</h2>
   <p>za sve koji su dio ŠPUD-ove priče</p>
-  <p>Verzija 3.44</p>
+  <p>Verzija 3.46</p>
   <p class="nl"><span>© 2026 2027 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <p class="ai">Izrađeno pomoću AI alata</p>
@@ -3871,13 +3873,14 @@ const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.5, 10
 camera.position.set(18.14, 2.5, 6.60);              // početni položaj: sa strane ŠPUD-a (kut +70°, udaljenost 19,3)
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0, 0);
-controls.enableDamping = true; controls.enablePan = true; controls.rotateSpeed = 0;   // kamera se ne okreće: prst okreće samu kuglu (vidi 'slobodno okretanje'), a kontrole služe za zumiranje i pritiske
+controls.enableDamping = true; controls.enablePan = false;   // kugla je uvijek u sredini: dva prsta samo zumiraju i okreću
+ controls.rotateSpeed = 0;   // kamera se ne okreće: prst okreće samu kuglu (vidi 'slobodno okretanje'), a kontrole služe za zumiranje i pritiske
 controls.minDistance = 0.5; controls.maxDistance = 60; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI;
 controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '3.44';
+const APP_VER = '3.46';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -5647,7 +5650,7 @@ function turnWorld(axis, ang) { if (ang) world.quaternion.premultiply(new THREE.
 canvas.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) { dragLast = { x: e.clientX, y: e.clientY, t: performance.now() }; spinVel.set(0, 0, 0); }
-  if (ptrs.size === 2 && !poleMode) { twistLast = rotMode === 4 ? null : twistAngle(); dragLast = null; controls.enablePan = false; }   // dva prsta: zakretanje i zumiranje, bez pomicanja
+  if (ptrs.size === 2 && !poleMode) { twistLast = rotMode === 4 ? null : twistAngle(); dragLast = null; }   // dva prsta: zakretanje i zumiranje, bez pomicanja
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
@@ -5679,7 +5682,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const endPtr = e => {
   ptrs.delete(e.pointerId);
-  if (ptrs.size < 2) { controls.enablePan = true; twistLast = null; }
+  if (ptrs.size < 2) twistLast = null;
   if (ptrs.size === 0) { if (dragLast && performance.now() - dragLast.t > 80) spinVel.set(0, 0, 0); dragLast = null; }   // prst je stao prije puštanja: nema vrtnje
   else if (ptrs.size === 1) { const [q] = [...ptrs.values()]; dragLast = { x: q.x, y: q.y, t: performance.now() }; spinVel.set(0, 0, 0); }
 };
@@ -5700,7 +5703,7 @@ function flipTick(now) {                            // okret gumbom i natpis gum
     world.quaternion.slerpQuaternions(flipQ.q0, flipQ.q1, e);
     if (k >= 1) { flipQ = null; boatKick(0.7); }     // brod nakon okreta pljusne i zaljulja se
   }
-  const show = pavShown && !finale && optsOn();   // tipka za drugu zgradu postoji samo u skrivenim opcijama
+  const show = satOn && !finale;                    // tipka za drugu zgradu pojavi se zajedno sa satom, kad su zgrade gotove
   if (flipBtn.hidden === show) { flipBtn.hidden = !show; document.body.classList.toggle('flipon', show); }
   if (show) {
     const nUp = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion), cv = camera.position.clone().sub(controls.target).normalize(), d = nUp.dot(cv);   // s koje strane poda je kamera
