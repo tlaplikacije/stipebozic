@@ -78,7 +78,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 3.12</p>
+  <p>Verzija 3.13</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026–2027 Toni Lončar · CC BY-NC-ND</p>
 </div></div>
@@ -120,7 +120,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '3.12';
+const APP_VER = '3.13';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';
@@ -1298,7 +1298,7 @@ function freeTile(k) {                              // udarac podigne pločicu
   turnTile(k, floorQ); if (slotOf[k] >= 0) { slotUsed[slotOf[k]] = 0; slotOf[k] = -1; } dflat[k] = 0; djoin[k] = 0;
 }
 // ---------- sklapanje: kad se ekran ne dira FOLD_WAIT sekundi, sve što leži na disku uđe u njega i nastane savršeno ravno popločenje ----------
-const FOLD_WAIT = 18, FOLD_T = 3, JOIN_T = 1.2;
+const FOLD_WAIT = 9, FOLD_T = 3, JOIN_T = 1.2;
 let fold = 0, foldIdle = 0, foldNext = 0;           // fold 0..1: ravnina bez valova, nagiba i razmaka
 function foldTick(dt) {
   if (!dflat || !pavShown || pavGrowT0 || finale) return;
