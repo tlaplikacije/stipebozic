@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>spud bozic</title>
-<meta name="claude:search" content="Interaktivna snježna kugla u kojoj posjetitelj sam slaže kocke i obnavlja zgradu ŠPUD-a, uz pahulje koje padaju i iz boce izlaze. Gradi se mišem ili prstom, kocke se pamte, a može se pokazati obris obnovljene zgrade. Zove se i obnova ŠPUD-a ili gradnja u snježnoj kugli.">
+<title>Stipe Božić</title>
+<meta name="claude:search" content="Interaktivna blagdanska čestitka: snježna kugla sa zgradom ŠPUD-a od kockica, koja se ruši i pretvara u snijeg, a iz njega nastaju Kineski paviljon i kajzerica. Prstom ili mišem se kugla okreće i kucka po staklu, sat ide prema ponoći, a onda kugla pukne i pojavi se čestitka. Tamna pozadina, 3D prikaz, zvuk.">
 <style>
 #enter,#enter:focus,#enter:active,#enter:focus-visible{outline:none!important;-webkit-tap-highlight-color:transparent;box-shadow:none}
 #enter::-moz-focus-inner{border:0}
@@ -54,10 +54,6 @@ html,body{-webkit-tap-highlight-color:transparent}
   }
   #dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
   #dialog p { margin: 6px 0; font-size: 13.5px; color: #cdd2db; }
-  #glint { position: fixed; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 5; transform: translate(-50%, -50%); }
-  #glint i { position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; opacity: 0; background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); transform: skewX(-15deg); }
-  #glint.go i { animation: glint 1.4s ease-in-out; }
-  @keyframes glint { 0% { left: -60%; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { left: 120%; opacity: 0; } }
   #kucni { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 5; color: #e8ecf2; font: 400 20px/1.3 system-ui, sans-serif; letter-spacing: .03em; opacity: 0; transition: opacity 1.5s; pointer-events: none; text-shadow: 0 2px 12px rgba(0,0,0,.7); white-space: nowrap; }
   #close { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #8a8f99; font-size: 17px; cursor: pointer; padding: 4px 6px; }
 </style>
@@ -77,7 +73,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.84</p>
+  <p>Verzija 2.93</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026–2027 Toni Lončar · CC BY-NC-ND</p>
 </div></div>
@@ -119,7 +115,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.84';
+const APP_VER = '2.93';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';
@@ -142,7 +138,8 @@ function countEvent(ev) {
     } catch (e) { /* bez mreže ili u okviru koji to ne dopušta: ostaje ova verzija */ }
     checking = false; return false;
   };
-  check().then(reloading => { if (!reloading) countEvent('pristup'); });   // posjet se broji tek kad se zna da se stranica neće ponovno učitati document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check().then(reloading => { if (!reloading) countEvent('pristup'); });   // posjet se broji tek kad se zna da se stranica neće ponovno učitati
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 const BUILD_T = 3;                                  // uvod: gradnja ŠPUD-a traje 3 s
 let maxZ = 0; window.SPUD_DATA.kocke.forEach(c => { maxZ = Math.max(maxZ, c[2] + c[3]); });
@@ -639,6 +636,7 @@ function buildEndVoxels() {                          // paviljon i kajzerica kao
   const n = col.length, im = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   for (let q = 0; q < n; q++) { m.makeScale(g * 0.98, g * 0.98, g * 0.98).setPosition(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]); im.setMatrixAt(q, m); im.setColorAt(q, c.set(col[q])); }
+  im.position.copy(pavIM.position); im.rotation.copy(pavIM.rotation);   // nastavlja točno iz položaja u kojem je brod stao
   ghostGroup.add(im);
   const p0 = new Float32Array(pos), inner = new Float32Array(n * 3), dir = new Float32Array(n * 3), sp = new Float32Array(n), rot = new Float32Array(n * 3);
   for (let q = 0; q < n; q++) {
@@ -702,6 +700,7 @@ function tapGlobe() {                                // kucanje: jedan val; 30% 
   ++tapCount; satStep(tapCount);
   if (tapCount === FINALE_TAPS) { startFinale(); return; }
   if (CRACK_AT.includes(tapCount) || (tapCount === 1 && hintEl)) extendCrack();   // i prvi udarac nakon upute "Kucni po staklu" odmah napukne staklo   // pukotina se produlji nakon 3., 7., 12. i 17. udarca; kugla pukne na 22.
+  boatTap();
   if (!dkick || dkick.length !== debrisCount) dkick = new Uint8Array(debrisCount);
   for (let k = 0; k < debrisCount; k++) {
     const mode = dmode[k];
@@ -821,25 +820,39 @@ const sndIcon = () => { sndBtn.textContent = muted ? '🔇' : '🔊'; };
 sndIcon();
 sndBtn.addEventListener('click', () => { muted = !muted; sndIcon(); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, actx.currentTime, 0.05); });
 document.body.appendChild(sndBtn);
-// ---------- način okretanja: s polovima (kamera kruži oko kugle, zgodno mišem) ili bez polova (prst okreće samu kuglu, zgodno na mobitelu) ----------
-let poleMode = false;
-poleMode = true;                                    // okretanje je uvijek s polovima (os); gumb za prebacivanje je sakriven
+// ---------- pet načina okretanja (skrivena tipka ih redom mijenja) ----------
+// 1 s osi: kamera kruži oko kugle (OrbitControls); 2 bez osi: prst okreće samu kuglu; 3 kombinacija: slobodno, pa se sama uspravi; 4 brod: more je uvijek vodoravno, a zgrada pluta; 5 slobodni brod: prst slobodan i preko pola, a voda ga vrati u ravninu
+const MODE_NAMES = ['', 'S osi', 'Bez osi', 'Kombinacija', 'Brod', 'Slobodni brod'];
+let rotMode = 5, poleMode = false;                  // poleMode = način 1
 const rotBtn = document.createElement('button');
-rotBtn.id = 'rotm'; rotBtn.style.cssText = sndBtn.style.cssText; rotBtn.style.left = '64px'; rotBtn.style.display = 'flex'; rotBtn.style.alignItems = 'center'; rotBtn.style.justifyContent = 'center';
+rotBtn.id = 'rotm'; rotBtn.style.cssText = sndBtn.style.cssText; rotBtn.style.top = '62px'; rotBtn.style.display = 'flex'; rotBtn.style.alignItems = 'center'; rotBtn.style.justifyContent = 'center';
 const ICON_POLE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="7" ry="2.6"/><path d="M12 1.5v21"/><circle cx="12" cy="1.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="22.2" r="1.2" fill="currentColor" stroke="none"/></svg>';
 const ICON_FREE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><path d="M3.5 9.5a9 9 0 0 1 14-5.2"/><path d="M17.7 1.8l.2 2.7-2.7.4"/><path d="M20.5 14.5a9 9 0 0 1-14 5.2"/><path d="M6.3 22.2l-.2-2.7 2.7-.4"/></svg>';
-function rotIcon() { rotBtn.innerHTML = poleMode ? ICON_POLE : ICON_FREE; rotBtn.title = poleMode ? 'Okretanje s polovima (klik: bez polova)' : 'Okretanje bez polova (klik: s polovima)'; rotBtn.setAttribute('aria-label', rotBtn.title); }
-function applyRotMode() {
-  controls.rotateSpeed = poleMode ? 1 : 0;
-  if (poleMode && world.quaternion.lengthSq() && Math.abs(world.quaternion.w) < 0.99999) {   // prijelaz na polove: isti pogled, ali kuglu vrati uspravno, a kameru premjesti
-    const inv = world.quaternion.clone().invert();
-    camera.position.sub(controls.target).applyQuaternion(inv).add(controls.target);
-    camera.up.set(0, 1, 0).applyQuaternion(inv);
-    world.quaternion.identity(); camera.up.set(0, 1, 0); camera.lookAt(controls.target); controls.update();
+const ICON_MIX = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="6.5"/><path d="M12 14.5v-7"/><path d="M9.5 9.8L12 7.3l2.5 2.5"/><path d="M4 21h16"/></svg>';
+const ICON_BOAT = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5h16l-2.6 4.5H6.6z"/><path d="M12 13.5V3.5l5.5 7H12"/><path d="M2.5 21.3c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.1-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.1 1"/></svg>';
+const ICON_FREEBOAT = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5h16l-2.6 4.5H6.6z"/><path d="M12 13.5V3.8"/><circle cx="12" cy="2.6" r="1.2" fill="currentColor" stroke="none"/><path d="M2.5 21.3c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.1-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.1 1"/></svg>';
+function rotIcon() { rotBtn.innerHTML = ['', ICON_POLE, ICON_FREE, ICON_MIX, ICON_BOAT, ICON_FREEBOAT][rotMode]; rotBtn.title = 'Okretanje: ' + MODE_NAMES[rotMode]; rotBtn.setAttribute('aria-label', rotBtn.title); }
+function setRotMode(m) {
+  const toPole = m === 1 && rotMode !== 1; rotMode = m; poleMode = m === 1;
+  controls.rotateSpeed = poleMode ? 1 : 0; spinVel.set(0, 0, 0); levelK = 0; flipQ = null;
+  const n = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), vw = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  if (toPole) {                                     // prijelaz na os: isti pogled, ali kuglu vrati uspravno (paviljon ili kajzerica gore), a kameru premjesti
+    const base = new THREE.Quaternion(); if (n.dot(up) < 0) base.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    const M = base.clone().multiply(world.quaternion.clone().invert());
+    camera.position.sub(controls.target).applyQuaternion(M).add(controls.target);
+    world.quaternion.copy(base); camera.up.set(0, 1, 0); camera.lookAt(controls.target); controls.update();
   }
-  if (poleMode) spinVel.set(0, 0, 0);
+  if (m === 4) {                                    // brod preuzme stranu i nagib koji upravo gledaš
+    boatSide = n.dot(up) >= 0 ? 1 : -1;
+    boatElev = Math.max(BOAT_MIN, Math.min(BOAT_MAX, Math.asin(Math.max(-1, Math.min(1, n.dot(vw) * boatSide))) * 180 / Math.PI));
+  }
 }
-rotBtn.addEventListener('click', () => { poleMode = !poleMode; try { localStorage.setItem('stipebozic_polovi', poleMode ? '1' : '0'); } catch (e) {} rotIcon(); applyRotMode(); });
+let modeMsg = null, modeMsgT = 0;
+function showModeName() {                           // ime načina kratko piše pokraj gumba
+  if (!modeMsg) { modeMsg = document.createElement('div'); modeMsg.id = 'modeMsg'; modeMsg.style.cssText = 'position:fixed;top:68px;left:66px;z-index:6;color:#e8ecf2;background:rgba(29,33,41,.82);border-radius:10px;padding:7px 12px;font:600 15px system-ui,sans-serif;pointer-events:none;transition:opacity .4s'; document.body.appendChild(modeMsg); }
+  modeMsg.textContent = rotMode + ' · ' + MODE_NAMES[rotMode]; modeMsg.style.opacity = '1'; clearTimeout(modeMsgT); modeMsgT = setTimeout(() => { modeMsg.style.opacity = '0'; }, 1800);
+}
+rotBtn.addEventListener('click', () => { setRotMode(rotMode % 5 + 1); rotIcon(); showModeName(); });
 document.body.appendChild(rotBtn); rotIcon();
 rotBtn.style.display = 'none'; sndBtn.style.display = 'none';   // gumbi za os i zvuk su sakriveni; zvuk je uvijek uključen
 // ---------- sat prema ponoći: svaki udarac po staklu pomakne kazaljku; na zadnji udarac je ponoć i kugla pukne ----------
@@ -850,7 +863,7 @@ const SAT_SEC = (() => {                             // sekunde do ponoći nakon
   return a;
 })();
 const satEl = document.createElement('div'); satEl.id = 'sat';
-satEl.style.cssText = 'position:fixed;top:8px;right:12px;z-index:6;width:52px;height:52px;pointer-events:none;transition:filter .6s';
+satEl.style.cssText = 'position:fixed;top:8px;right:12px;z-index:6;width:52px;height:52px;pointer-events:none;opacity:0;transition:filter .6s, opacity 1.2s';
 satEl.innerHTML = '<svg viewBox="-50 -50 100 100" width="52" height="52"><circle r="46" fill="rgba(29,33,41,.82)" stroke="#8a93a3" stroke-width="2.5" id="satRim"/>' +
   Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r0 = i ? 39 : 33, r1 = 43; return '<line x1="' + (Math.sin(a) * r0).toFixed(1) + '" y1="' + (-Math.cos(a) * r0).toFixed(1) + '" x2="' + (Math.sin(a) * r1).toFixed(1) + '" y2="' + (-Math.cos(a) * r1).toFixed(1) + '" stroke="#c9ced8" stroke-width="' + (i ? 2 : 4) + '" stroke-linecap="round"/>'; }).join('') +
   '<line id="satH" x1="0" y1="5" x2="0" y2="-22" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><line id="satM" x1="0" y1="7" x2="0" y2="-36" stroke="#e8ecf2" stroke-width="3" stroke-linecap="round"/><circle r="3.5" fill="#e8ecf2"/></svg>';
@@ -861,7 +874,9 @@ function satDraw(sec) {                              // sec: sekunde do ponoći
   const t = 24 * 3600 - sec, mA = (t % 3600) / 3600 * 360, hA = (t % 43200) / 43200 * 360;
   satM.setAttribute('transform', 'rotate(' + mA.toFixed(2) + ')'); satH.setAttribute('transform', 'rotate(' + hA.toFixed(2) + ')');
 }
+let satOn = false;                                  // sat se pojavi tek kad su paviljon i kajzerica izgrađeni
 function satTick(dt) {
+  if (!satOn && pavShown && !pavGrowT0) { satOn = true; satEl.style.opacity = '1'; }
   if (Math.abs(satShown - satTarget) < 0.05) { satShown = satTarget; } else satShown += (satTarget - satShown) * Math.min(1, dt * 7);
   satDraw(satShown);
 }
@@ -871,7 +886,7 @@ function satStep(n0) {                               // korak n (pritisci + udar
   const left = SAT_STEPS - n, hot = Math.max(0, Math.min(1, (6 - left) / 5));
   satRim.setAttribute('stroke', hot > 0 ? 'rgb(' + Math.round(138 + 88 * hot) + ',' + Math.round(147 - 72 * hot) + ',' + Math.round(163 - 89 * hot) + ')' : '#8a93a3');
   satRim.setAttribute('fill', hot > 0 ? 'rgba(' + Math.round(29 + 60 * hot) + ',' + Math.round(33 - 10 * hot) + ',' + Math.round(41 - 15 * hot) + ',.85)' : 'rgba(29,33,41,.82)');
-  sTone(0, 0.05, 'square', 2600, 2600, left <= 5 ? 0.05 : 0.022, 0.001);   // tik, jači zadnjih 5
+  if (satOn) sTone(0, 0.05, 'square', 2600, 2600, left <= 5 ? 0.05 : 0.022, 0.001);   // tik, jači zadnjih 5
   if (left <= 0) { satEl.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.35)', filter: 'brightness(2.2)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 900, easing: 'ease-out' }); }
 }
 satDraw(satShown);
@@ -950,6 +965,59 @@ function buildFloor(list) {                         // pod: čvrsta ploha od slu
 let seaA = 0, seaPh = 0, seaV = 0.85, seaDx = 1, seaDz = 0;      // more: valovi poda dok se kugla okreće (visina, faza, smjer)
 const SEA_MAX = 0.2;
 const SEA_W = [[0, 2.2, 1.0, 0.5, 0], [0.7, 3.1, 1.15, 0.3, 1.3], [-1.05, 1.6, 0.85, 0.35, 4.1], [2.3, 3.9, 1.2, 0.15, 2.7]];   // dugi valovi: valna duljina 1,6-3,9 (preko pola diska)   // [kut prema smjeru, valni broj, brzina, visina, pomak]                    // najveći val oko 3,7 m; valna duljina oko 0,7 (u jedinicama scene)
+const SEA_IDLE = 0.035;                             // brod: more se i u miru lagano giba
+const seaD = SEA_W.map(() => [0, 0]);
+function seaDirs() { SEA_W.forEach((W, w) => { const ca = Math.cos(W[0]), sa = Math.sin(W[0]); seaD[w][0] = seaDx * ca - seaDz * sa; seaD[w][1] = seaDx * sa + seaDz * ca; }); }
+function seaH(x, z) {                               // visina mora u točki: nekoliko širokih valova različitih smjerova, duljina i brzina
+  let h = 0;
+  for (let w = 0; w < SEA_W.length; w++) { const W = SEA_W[w]; h += W[3] * Math.sin(W[1] * (x * seaD[w][0] + z * seaD[w][1]) - seaPh * W[2] + W[4]); }
+  return seaA * h * (0.7 + 0.3 * Math.sin(0.6 * x - 0.45 * z + seaPh * 0.15));   // valovi negdje viši, negdje niži (sporo i široko)
+}
+// ---------- brod: paviljon i kajzerica (jedno tijelo) ----------
+// Nulti položaj: zgrada stoji savršeno vodoravno i miruje, i kad je more malo valovito. Izbaci je tek jači trzaj (KICK_ON) ili tipka;
+// tada se njiše s valovima, smiruje BOAT_CALM sekundi i mekano sjedne u nulu. Kucanje po staklu zaljulja je za oko 3 stupnja.
+const BOAT_TILT = 0.24, KICK_ON = 5, KICK_OFF = 3, BOAT_CALM = 8, TAP_CALM = 6, BOAT_LAND = 3.5;   // KICK: brzina okretanja u rad/s; LAND: zadnji dio smirivanja, mekano u nulu
+const boat = { y: 0, rx: 0, rz: 0, vy: 0, vx: 0, vz: 0, env: 0, left: 0, F: 1, armed: true, on: false };
+function boatReady() { return rotMode >= 4 && pavIM && pavShown && !pavGrowT0 && !finale; }
+function boatWake(sec) {                            // produlji njihanje; ako je već sjedao u nulu, nastavi glatko iz trenutnog položaja
+  boat.on = true; boat.left = Math.max(boat.left, sec);
+  const nF = smoothstep(Math.min(1, boat.left / BOAT_LAND));
+  if (nF > boat.F) { const g = boat.F / nF; for (const p of ['y', 'rx', 'rz', 'vy', 'vx', 'vz']) boat[p] *= g; }
+  boat.F = nF;
+}
+function boatKick(power, dir) {                     // jači trzaj: brod se nagne u smjeru okreta (ili dir), a valovi ga njišu dalje
+  if (!boatReady()) return;
+  if (!boat.on) boat.F = 0;
+  boatWake(BOAT_CALM); boat.env = Math.max(boat.env, power);
+  const v = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion).applyQuaternion(world.quaternion.clone().invert()), sg = omTot[1] < 0 ? -1 : 1, wy = Math.abs(omTot[1]) + 0.01;
+  const ax = dir ? dir.x : omTot[0] + v.x * sg * wy, az = dir ? dir.z : omTot[2] + v.z * sg * wy, l = Math.hypot(ax, az) || 1;
+  boat.vx += ax / l * 0.75 * power; boat.vz += az / l * 0.75 * power;
+}
+function boatTap() {                                // kucanje: oko 3 stupnja
+  if (!boatReady()) return;
+  if (!boat.on) boat.F = 0;
+  boatWake(TAP_CALM); if (boat.env > 0) return;
+  const a = Math.random() * 6.2832; boat.vx = Math.cos(a) * 0.19; boat.vz = Math.sin(a) * 0.19;
+}
+function boatTick(dt) {
+  if (!pavIM || finale && finale.split) return;
+  const om = Math.hypot(omTot[0], omTot[1], omTot[2]);
+  if (!flipQ && boatReady()) {
+    const power = Math.min(1, 0.35 + (om - KICK_ON) / 12);
+    if (om > KICK_ON) { if (boat.armed) { boat.armed = false; boatKick(power); } else if (boat.on) { boatWake(BOAT_CALM); boat.env = Math.max(boat.env, power); } }
+    else if (om < KICK_OFF) boat.armed = true;
+  }
+  if (!boat.on) return;                             // klik u nuli: potpuno miruje
+  boat.left -= dt;
+  if (boat.left <= 0) { Object.assign(boat, { y: 0, rx: 0, rz: 0, vy: 0, vx: 0, vz: 0, env: 0, left: 0, F: 1, on: false }); pavIM.position.set(0, 0, 0); pavIM.rotation.set(0, 0, 0); pavIM.updateMatrix(); return; }
+  const a = 0.75, e = boat.env, xp = seaH(a, 0), xm = seaH(-a, 0), zp = seaH(0, a), zm = seaH(0, -a), cl = v => Math.max(-BOAT_TILT, Math.min(BOAT_TILT, v));
+  const zt = e > 0 ? 0.22 : 0.13, ty = (xp + xm + zp + zm) / 4 * e, tz = cl(Math.atan2(xp - xm, 2 * a) * 1.2) * e, tx = cl(-Math.atan2(zp - zm, 2 * a) * 1.2) * e;
+  for (const [p, v, t, w, z] of [['y', 'vy', ty, 5, 0.6], ['rx', 'vx', tx, 2.8, zt], ['rz', 'vz', tz, 2.8, zt]]) {   // opruga s prigušenjem: brod kasni za valom i još se malo njiše
+    boat[v] += (w * w * (t - boat[p]) - 2 * z * w * boat[v]) * dt; boat[p] += boat[v] * dt;
+  }
+  boat.F = smoothstep(Math.min(1, boat.left / BOAT_LAND));   // mekano sjedanje: zadnji stupnjevi klize u nulu
+  pavIM.position.set(0, boat.y * boat.F, 0); pavIM.rotation.set(boat.rx * boat.F, 0, boat.rz * boat.F); pavIM.updateMatrix();
+}
 function stepDebris(dt) {
   // snijeg prati ekran, a ne kuglu: teža je uvijek prema dolje na ekranu, pa se u lokalnom prostoru kugle mijenja smjer
   const qi = world.quaternion.clone().invert();
@@ -960,7 +1028,7 @@ function stepDebris(dt) {
   if (!debrisIM) return;
   const now = performance.now() / 1000;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-  const k2 = U * 0.98, liftNow = kickLift(now);
+  const k2 = U * 0.98, liftNow = kickLift(now), pB = new THREE.Vector3(), onBoat = boat.on && pavIM;
   {                                                 // okretanje kugle prstom: kutna brzina u prostoru kugle
     const cq = world.quaternion.clone().invert().multiply(camera.quaternion);   // cijeli položaj kamere prema kugli (i smjer i nagib)
     if (cPrev) {
@@ -975,12 +1043,13 @@ function stepDebris(dt) {
   const omMag = Math.hypot(omTot[0], omTot[1], omTot[2]);
   sfx.spin(omMag);
   {                                                 // more: okretanje uzburka pod; što brže, to viši valovi; kad prestaneš, smiri se za 2-3 s
-    const tgt = Math.min(SEA_MAX, omMag * 0.16), dtt = Math.min(dt, 0.05);
+    seaKick *= Math.exp(-dt / 1.5);
+    const tgt = Math.max(seaKick, rotMode >= 4 ? SEA_IDLE : 0, Math.min(SEA_MAX, omMag * 0.16)), dtt = Math.min(dt, 0.05);
     seaA += (tgt - seaA) * Math.min(1, dtt * (tgt > seaA ? 1.6 : 0.22));   // valovi rastu i smiruju se polako, kao velika voda
     const hx = omTot[2], hz = -omTot[0], hl = Math.hypot(hx, hz);   // valovi putuju u smjeru u kojem se pod giba
     if (hl > 0.05) { const w = Math.min(1, dtt * 2); seaDx += (hx / hl - seaDx) * w; seaDz += (hz / hl - seaDz) * w; const n = Math.hypot(seaDx, seaDz) || 1; seaDx /= n; seaDz /= n; }
     seaV += (0.85 + Math.min(0.5, omMag * 0.25) - seaV) * Math.min(1, dtt * 0.8);   // brzina valova: sporo i sigurno, mijenja se tek polako
-    seaPh += dtt * seaV;
+    seaPh += dtt * seaV; seaDirs();
   }
   if (pressCount >= PRESSES) balanceLight(now);
   if (omMag > 0.3) lastStir = now;                  // okretanje uzburka pahulje
@@ -1067,13 +1136,7 @@ function stepDebris(dt) {
       const tx = rr * Math.cos(a), tz = rr * Math.sin(a);   // pod se polako okreće, kao prije
       p.set(dvel[ix] * (1 - wx) + tx * wx, dvel[ix + 1] + (dfl[ix + 1] - dvel[ix + 1]) * fall - dip + liftNow * (((k * 0.618034) % 1) < 0.5 ? 1 : -1) * (wx > 0.99 ? 1 : 0), dvel[ix + 2] * (1 - wx) + tz * wx);   // pada i na kraju utone u plohu
       if (seaA > 0.002 && wx > 0.99) {               // more: kocka se diže i spušta s valom, ostaje na svom mjestu
-        let h = 0;                                   // nepravilno more: nekoliko širokih valova različitih smjerova, duljina i brzina
-        for (let w = 0; w < SEA_W.length; w++) {
-          const W = SEA_W[w], ca = Math.cos(W[0]), sa = Math.sin(W[0]), dx = seaDx * ca - seaDz * sa, dz = seaDx * sa + seaDz * ca;
-          h += W[3] * Math.sin(W[1] * (p.x * dx + p.z * dz) - seaPh * W[2] + W[4]);
-        }
-        const env = 0.7 + 0.3 * Math.sin(0.6 * p.x - 0.45 * p.z + seaPh * 0.15);   // valovi negdje viši, negdje niži (sporo i široko)
-        p.y += seaA * h * env;                       // površina je povezana: susjedne kocke se gibaju zajedno, kao voda s površinskom napetošću
+        p.y += seaH(p.x, p.z);                       // površina je povezana: susjedne kocke se gibaju zajedno, kao voda s površinskom napetošću
       }
     } else if (mode === 7) {                          // kocka iz vrtloga odleti na svoje mjesto u ljusci i ostane
       const ts = shellT0[k], j = shellOf[k];
@@ -1138,7 +1201,7 @@ function stepDebris(dt) {
     if (spinning) { drot[ix] += dspin[ix] * dt; drot[ix + 1] += dspin[ix + 1] * dt; drot[ix + 2] += dspin[ix + 2] * dt; }
     e.set(drot[ix], drot[ix + 1], drot[ix + 2]); q.setFromEuler(e);
     if (mode === 7 && dsnow[k] === 4) sc.set(0, 0, 0); else if (mode === 12) { const f = Math.max(0, 1 - Math.max(0, (finale.ts || 0) - (CUBE_T - 4)) / 4); sc.set(k2 * f, k2 * f, k2 * f); } else sc.set(k2, k2, k2);   // na kraju se kocke smanje i nestanu do 10. sekunde   // kocka koja je otišla u ljusku nestaje iz kugle
-    m.compose(p, q, sc);
+    if (onBoat && mode === 4 && dsettle && dsettle[k]) m.compose(pB.copy(p).applyMatrix4(pavIM.matrix), q, sc); else m.compose(p, q, sc);   // snijeg na krovu njiše se s brodom
     debrisIM.setMatrixAt(k, m);
     dpos.set([p.x, p.y, p.z], ix);                  // zadnji položaj (pahuljice kreću odavde)
   }
@@ -1214,11 +1277,11 @@ const overlay = document.getElementById('overlay');
   document.getElementById('info').addEventListener('click', () => {
     sigTxt.hidden = !sigTxt.hidden;                 // prvi dodir pokaže potpis, drugi ga sakrije (čestitka: bez prozora s informacijama)
   });
-  let sigN = 0, sigT = 0;                           // skriveno: 7 brzih dodira na potpis vrati (ili opet sakrije) gumbe za zvuk i os
+  let sigN = 0, sigT = 0;                           // skriveno: 10 brzih dodira na potpis vrati (ili opet sakrije) gumbe za zvuk i os
   sigTxt.style.cursor = 'pointer'; sigTxt.style.userSelect = 'none'; sigTxt.style.webkitTapHighlightColor = 'transparent';
   sigTxt.addEventListener('click', () => {
     const t = performance.now(); sigN = t - sigT < 1500 ? sigN + 1 : 1; sigT = t;
-    if (sigN < 7 || finale) return;
+    if (sigN < 10 || finale) return;
     sigN = 0;
     const show = sndBtn.style.display === 'none';
     sndBtn.style.display = show ? '' : 'none'; rotBtn.style.display = show ? 'flex' : 'none';
@@ -1229,14 +1292,14 @@ overlay.addEventListener('click', e => { if (e.target === overlay) overlay.class
 addEventListener('keydown', e => { if (e.key === 'Escape') overlay.classList.remove('open'); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-// ---------- poticaj na kucanje: ako nitko ne kuca, nakon nekoliko sekundi kratka uputa i treptaj na staklu; nestaje pri prvom udarcu ----------
-const HINT_WAIT = 18, GLINT_EVERY = 6;                // sekunde od trenutka kad kucanje postane moguće
-let hintEl = null, glintEl = null, hintUnlockAt = 0, hintGone = false, nextGlint = 0;
+// ---------- poticaj na kucanje: ako nitko ne kuca, nakon nekoliko sekundi kratka uputa "Kucni po staklu"; nestaje pri prvom udarcu ----------
+const HINT_WAIT = 18;                // sekunde od trenutka kad kucanje postane moguće
+let hintEl = null, hintUnlockAt = 0, hintGone = false;
 function hintTick(t) {
   if (hintGone) return;
-  if (tapCount > 0 || finale) {                      // prvi udarac: uputa i treptaj odlaze
+  if (tapCount > 0 || finale) {                      // prvi udarac: uputa odlazi
     hintGone = true;
-    if (hintEl) { hintEl.style.opacity = '0'; const a = hintEl, b = glintEl; setTimeout(() => { a.remove(); b.remove(); }, 1800); }
+    if (hintEl) { hintEl.style.opacity = '0'; const a = hintEl; setTimeout(() => a.remove(), 1800); }
     return;
   }
   if (!(pressCount >= PRESSES && debrisIM && pavShown && !pavGrowT0 && t > pavSwirlAt + 2.5)) return;   // kucanje još nije moguće
@@ -1244,16 +1307,8 @@ function hintTick(t) {
   if (t - hintUnlockAt < HINT_WAIT) return;
   if (!hintEl) {
     hintEl = document.createElement('div'); hintEl.id = 'kucni'; hintEl.textContent = 'Kucni po staklu'; document.body.appendChild(hintEl);
-    glintEl = document.createElement('div'); glintEl.id = 'glint'; glintEl.appendChild(document.createElement('i')); document.body.appendChild(glintEl);
     requestAnimationFrame(() => { hintEl.style.opacity = '1'; });
-    nextGlint = t;
   }
-  const c = new THREE.Vector3(); globe.getWorldPosition(c);   // treptaj je točno na staklu kugle
-  const d = camera.position.distanceTo(c), ang = Math.asin(Math.min(1, R / d));
-  const rPx = Math.tan(ang) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (innerHeight / 2);
-  const sp = c.clone().project(camera);
-  glintEl.style.left = (sp.x + 1) / 2 * innerWidth + 'px'; glintEl.style.top = (1 - sp.y) / 2 * innerHeight + 'px'; glintEl.style.width = glintEl.style.height = 2 * rPx + 'px';
-  if (t >= nextGlint) { nextGlint = t + GLINT_EVERY; glintEl.classList.remove('go'); void glintEl.offsetWidth; glintEl.classList.add('go'); }
 }
 // ---------- slobodno okretanje: prst okreće samu kuglu kao u ruci, bez polova i zapinjanja; nakon puštanja kugla se još malo vrti ----------
 const ptrs = new Map(); let twistLast = null, dragLast = null;
@@ -1263,16 +1318,22 @@ function turnWorld(axis, ang) { if (ang) world.quaternion.premultiply(new THREE.
 canvas.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) { dragLast = { x: e.clientX, y: e.clientY, t: performance.now() }; spinVel.set(0, 0, 0); }
-  if (ptrs.size === 2 && !poleMode) { twistLast = twistAngle(); dragLast = null; controls.enablePan = false; }   // dva prsta: zakretanje i zumiranje, bez pomicanja
+  if (ptrs.size === 2 && !poleMode) { twistLast = rotMode === 4 ? null : twistAngle(); dragLast = null; controls.enablePan = false; }   // dva prsta: zakretanje i zumiranje, bez pomicanja
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.get(e.pointerId).x = e.clientX; ptrs.get(e.pointerId).y = e.clientY;
-  if (!controls.enabled || poleMode) return;        // uvod: kugla se ne dira; s polovima okreće se kamera (OrbitControls)
+  if (!controls.enabled || poleMode || flipQ) return;        // uvod: kugla se ne dira; s polovima okreće se kamera (OrbitControls)
   const now = performance.now();
   if (ptrs.size === 1 && dragLast && !(e.buttons & 2)) {
     const dx = e.clientX - dragLast.x, dy = e.clientY - dragLast.y, len = Math.hypot(dx, dy);
-    if (len > 0) {
+    if (len > 0 && rotMode === 4) {                 // brod: lijevo-desno vrti kuglu oko uspravne osi, gore-dolje mijenja pogled (i ispod mora)
+      const kA = 2 * Math.PI / canvas.clientHeight * 0.9, axis = new THREE.Vector3(0, boatSide, 0).applyQuaternion(world.quaternion);
+      turnWorld(axis, dx * kA * 1.3);
+      boatElev = Math.max(BOAT_MIN, Math.min(BOAT_MAX, boatElev + dy * kA * 57.3 * 0.8));
+      const dts = Math.max(0.008, (now - dragLast.t) / 1000);
+      spinVel.lerp(axis.multiplyScalar(dx * kA * 1.3 / dts), 0.5);
+    } else if (len > 0) {
       const ang = 2 * Math.PI * len / canvas.clientHeight * 0.9;
       const axis = new THREE.Vector3(dy / len, dx / len, 0).applyQuaternion(camera.quaternion);   // os okomita na smjer povlačenja, u ravnini ekrana
       turnWorld(axis, ang);
@@ -1296,29 +1357,92 @@ const endPtr = e => {
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 const flipBtn = document.getElementById('flip');
 let flipQ = null, flipSide = 1;                                  // okret za 180° oko osi prema gledatelju: pročelje ostaje okrenuto prema vama
-function startFlip() { const q0 = world.quaternion.clone(), ax = new THREE.Vector3(camera.position.x, 0, camera.position.z).normalize(); flipQ = { q0, q1: new THREE.Quaternion().setFromAxisAngle(ax, Math.PI).multiply(q0), t0: performance.now() }; }
-flipBtn.addEventListener('click', () => { if (poleMode && pavShown && !flipQ && !finale) startFlip(); });
-function flipTick(now) {                            // okret gumbom i natpis gumba; gumb postoji samo s polovima
+function startFlip() {                              // os okreta je okomita na os kugle i što bliža pogledu, pa je druga zgrada nakon okreta u istom položaju prema gledatelju
+  const q0 = world.quaternion.clone(), n = new THREE.Vector3(0, 1, 0).applyQuaternion(q0), v = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  const ax = v.addScaledVector(n, -v.dot(n));
+  if (ax.lengthSq() < 1e-4) ax.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  ax.normalize(); spinVel.set(0, 0, 0); levelK = 0; if (rotMode === 4) boatSide = -boatSide;
+  flipQ = { q0, q1: new THREE.Quaternion().setFromAxisAngle(ax, Math.PI).multiply(q0), t0: performance.now() };
+}
+flipBtn.addEventListener('click', () => { if (pavShown && !flipQ && !finale) startFlip(); });
+function flipTick(now) {                            // okret gumbom i natpis gumba
   if (flipQ) {
     const k = Math.min(1, (now - flipQ.t0) / 900), e = k * k * (3 - 2 * k);
     world.quaternion.slerpQuaternions(flipQ.q0, flipQ.q1, e);
-    if (k >= 1) flipQ = null;
+    if (k >= 1) { flipQ = null; boatKick(0.7); }     // brod nakon okreta pljusne i zaljulja se
   }
-  const show = poleMode && pavShown && !finale;
+  const show = pavShown && !finale;
   if (flipBtn.hidden === show) flipBtn.hidden = !show;
   if (show) {
     const nUp = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion), cv = camera.position.clone().sub(controls.target).normalize(), d = nUp.dot(cv);   // s koje strane poda je kamera
-    if (d > 0.15) flipSide = 1; else if (d < -0.15) flipSide = -1;   // u razini poda natpis se ne mijenja (ne treperi)
+    if (d > 0.05) flipSide = 1; else if (d < -0.05) flipSide = -1;   // u razini poda natpis se ne mijenja (ne treperi)
     const lbl = flipSide > 0 ? '↕ Kajzerica' : '↕ Kineski paviljon';   // tipka uvijek nudi zgradu koju sada ne vidiš
     if (flipBtn.textContent !== lbl) flipBtn.textContent = lbl;
   }
 }
-function spinTick(dt) {                             // vrtnja nakon puštanja, polako se smiruje
-  if (poleMode || ptrs.size || spinVel.lengthSq() < 1e-6) return;
-  const w = spinVel.length(); turnWorld(spinVel.clone().divideScalar(w), w * dt);
-  spinVel.multiplyScalar(Math.exp(-dt / 0.35));
+// Zamah i uspravljanje: kugla se nakon puštanja vrti dalje (oko svoje osi dugo, prevrtanje kratko), a zatim se mekano uspravi.
+// Dva su uspravna položaja: paviljon gore ili kajzerica gore; bira se bliži. Nagib prema gledatelju ostaje od LEVEL_MIN do LEVEL_MAX.
+const SPIN_TAU = 1.4, TUMBLE_TAU = 0.45, SPIN_MAX = 16, LEVEL_RATE = 4.5, LEVEL_MIN = 6, LEVEL_MAX = 80;
+const BOAT_MIN = -60, BOAT_MAX = 60;                // brod: pogled od ispod mora (minus) do iznad mora (plus), u stupnjevima
+let boatSide = 1, boatElev = 8;                     // brod: koja je zgrada gore i nagib pogleda
+// Svjetlo: u načinu 3 sunce je vezano za kuglu, pa je donja strana (kajzerica) u sjeni kao i s osi; u ostalima stoji u prostoru
+const SUN0 = sunL.position.clone(); let sunK = 0;
+function sunTick(dt) {
+  const to = rotMode === 3 ? 1 : 0; if (!to && !sunK) return;
+  sunK = to ? Math.min(1, sunK + dt / 0.6) : Math.max(0, sunK - dt / 0.6);
+  sunL.position.copy(SUN0).applyQuaternion(new THREE.Quaternion().slerp(world.quaternion, sunK));
+  const ny = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion).y, e = 1 - sunK * 0.3 * (1 - ny);   // i svjetlo okoline je slabije na donjoj strani
+  for (const m of [pavIM, debrisIM, shellIM]) if (m) m.material.envMapIntensity = e;
 }
-applyRotMode();                                     // početni način okretanja (zapamćen ili prema uređaju)
+let levelK = 0;                                     // snaga uspravljanja 0..1: raste postupno, da kugla ne trzne
+let seaKick = 0;                                    // more zapljusne kad se voda izravna
+function keepGlass(q) {                             // slobodni brod: izravnaju se samo more i brod, a staklo (s pukotinama) i pahulje u zraku ostanu kako ih je prst okrenuo
+  const R = world.quaternion.clone().invert().multiply(q.clone().invert()).multiply(world.quaternion);   // isti zakret natrag, u prostoru kugle
+  globe.quaternion.premultiply(R).normalize();
+  if (cPrev) cPrev.premultiply(R);                   // izravnavanje vode nije okretanje kugle: ne vuče pahulje
+  if (!dpos || finale) return;
+  const v = new THREE.Vector3();
+  for (let k = 0; k < debrisCount; k++) {
+    const ix = k * 3;
+    if (dmode[k] !== 4 || dsnow[k] !== 1 || (dsettle && dsettle[k]) || Math.abs(dpos[ix + 1]) < 0.15) continue;   // uz samu vodu i na krovu idu s vodom
+    v.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]).applyQuaternion(R); dpos[ix] = v.x; dpos[ix + 1] = v.y; dpos[ix + 2] = v.z;
+    v.set(dvel[ix], dvel[ix + 1], dvel[ix + 2]).applyQuaternion(R); dvel[ix] = v.x; dvel[ix + 1] = v.y; dvel[ix + 2] = v.z;
+  }
+}
+function spinTick(dt) {
+  if (poleMode || flipQ || (ptrs.size && rotMode !== 4)) { levelK = 0; return; }
+  const spinT = rotMode === 2 ? 0.35 : SPIN_TAU, tumbT = rotMode === 2 ? 0.35 : TUMBLE_TAU;
+  const n = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion);   // os kugle (prema paviljonu)
+  const w = spinVel.length(); let tumble = 0;
+  if (w > 1e-3 && !ptrs.size) {
+    if (w > SPIN_MAX) spinVel.multiplyScalar(SPIN_MAX / w);
+    const axial = n.clone().multiplyScalar(spinVel.dot(n)), perp = spinVel.clone().sub(axial);
+    turnWorld(spinVel.clone().normalize(), spinVel.length() * dt);
+    axial.multiplyScalar(Math.exp(-dt / spinT)); perp.multiplyScalar(Math.exp(-dt / tumbT));
+    tumble = perp.length(); spinVel.copy(axial).add(perp);
+    n.set(0, 1, 0).applyQuaternion(world.quaternion);
+  } else if (!ptrs.size) spinVel.set(0, 0, 0);
+  if (rotMode === 2) return;                        // bez osi: ostaje kako je stala
+  if (rotMode !== 4 && tumble > 1.5) { levelK = 0; return; }          // dok se još prevrće, ne uspravljaj
+  const levelNew = levelK === 0; levelK = Math.min(1, levelK + dt / (rotMode === 5 ? 0.4 : 0.6));
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), vw = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  const D = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mid = (LEVEL_MIN + LEVEL_MAX) / 2 * D, half = (LEVEL_MAX - LEVEL_MIN) / 2 * D;
+  const a = Math.atan2(n.dot(vw), n.dot(up)); let c = mid, d = wrap(a - c);
+  if (Math.abs(d) > Math.PI / 2) { c = mid + Math.PI; d = wrap(a - c); }   // bliža je kajzerica gore
+  let t = c + Math.max(-half, Math.min(half, d));
+  if (rotMode === 4) t = boatElev * D + (boatSide < 0 ? Math.PI : 0);   // brod: more je uvijek vodoravno
+  const goal = up.multiplyScalar(Math.cos(t)).addScaledVector(vw, Math.sin(t));
+  const off = n.angleTo(goal);
+  if (rotMode === 5 && levelNew && off > 0.2) {       // slobodni brod: voda se izravna prva, a brod zaostane na suprotnu stranu pa se zaljulja; što je bio nagnutiji, to jače
+    const ax = new THREE.Vector3().crossVectors(n, goal).normalize().applyQuaternion(world.quaternion.clone().invert());
+    const power = Math.min(1, 0.25 + off / 1.6); boatKick(power, ax.negate()); seaKick = Math.max(seaKick, 0.14 * power);
+  }
+  if (off < 1e-3) return;
+  const q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(n, goal), 1 - Math.exp(-dt * (rotMode === 4 ? 10 : rotMode === 5 ? 6 : LEVEL_RATE) * levelK));
+  if (rotMode === 5) keepGlass(q);
+  world.quaternion.premultiply(q).normalize(); spinVel.applyQuaternion(q);
+}
+setRotMode(rotMode);                                // početni način okretanja
 let last = performance.now(), time = 0;
 (function loop() {
   const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
@@ -1346,7 +1470,7 @@ let last = performance.now(), time = 0;
     crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
   }
   spinTick(dt); satTick(dt); flipTick(now);
-  controls.update(); step(dt, time); applyQuake(now / 1000); hintTick(performance.now() / 1000);
+  controls.update(); step(dt, time); boatTick(dt); sunTick(dt); applyQuake(now / 1000); hintTick(performance.now() / 1000);
   if (!introDone) {
     const tn = performance.now() / 1000;
     const eb = document.getElementById('enter');
