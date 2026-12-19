@@ -55,6 +55,10 @@ html,body{-webkit-tap-highlight-color:transparent}
   #dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }
   #dialog p { margin: 6px 0; font-size: 13.5px; color: #cdd2db; }
   #kucni { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 5; color: #e8ecf2; font: 400 20px/1.3 system-ui, sans-serif; letter-spacing: .03em; opacity: 0; transition: opacity 1.5s; pointer-events: none; text-shadow: 0 2px 12px rgba(0,0,0,.7); white-space: nowrap; }
+  #glow { position: fixed; left: 50%; top: 70%; width: min(96vw, 620px); height: 150px; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.5s;   /* svjetlo na podu ispod čaša */
+    background: radial-gradient(ellipse 34% 3px at 50% 50%, rgba(246,248,252,.9), rgba(186,197,216,.45) 45%, transparent 100%), radial-gradient(ellipse 48% 9px at 50% 50%, rgba(170,183,206,.4), transparent 100%), radial-gradient(ellipse 42% 46% at 50% 52%, rgba(120,134,160,.28), transparent 100%); }
+  #cestitka { position: fixed; left: 50%; top: 35%; transform: translate(-50%, -50%); z-index: 20; width: 92vw; text-align: center; color: #eef2f8; font: 400 min(7.6vw, 5.2vh, 40px)/1.5 system-ui, sans-serif; letter-spacing: .01em; opacity: 0; transition: opacity 2s; pointer-events: none; text-shadow: 0 2px 16px rgba(8,10,14,.7); }
+  @media (min-aspect-ratio: 1/1) { #cestitka { top: 25%; } }
   #close { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #8a8f99; font-size: 17px; cursor: pointer; padding: 4px 6px; }
 </style>
 </head>
@@ -63,6 +67,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="dark" style="position:fixed;inset:0;background:#030408;opacity:.8;pointer-events:none;z-index:4"></div>
 <canvas id="enterSnow" style="position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;transition:opacity .6s"></canvas>
 <canvas id="enterSnowF" style="position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;transition:opacity .6s"></canvas>
+<div id="glow"></div>
 <button id="enter" style="position:fixed;left:50%;top:50%;width:300px;height:300px;transform:translate(-50%,-50%);z-index:8;font:600 30px system-ui,sans-serif;letter-spacing:.04em;color:#e8e8e8;background:radial-gradient(circle at 50% 38%,rgba(70,78,92,.55),rgba(22,25,32,.85) 70%);border:1px solid #5a6272;border-radius:50%;padding:0;cursor:pointer;transition:opacity .5s;-webkit-tap-highlight-color:transparent;outline:none;-webkit-appearance:none;appearance:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden">Uđi</button>
 <div id="loading">Učitavam…</div>
 <button id="flip" hidden title="Zakreni kuglu za 180°">↕ Kajzerica</button>
@@ -73,7 +78,7 @@ html,body{-webkit-tap-highlight-color:transparent}
 <div id="overlay"><div id="dialog">
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Stipe Božić</h2>
-  <p>Verzija 2.99</p>
+  <p>Verzija 3.12</p>
   <p>Kontakt: TLaplikacije@gmail.com</p>
   <p>© 2026–2027 Toni Lončar · CC BY-NC-ND</p>
 </div></div>
@@ -113,9 +118,9 @@ controls.enableDamping = true; controls.enablePan = true; controls.rotateSpeed =
 controls.minDistance = 0.5; controls.maxDistance = 60; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI;
 controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
-scene.add(sunL.translateX(3).translateY(6).translateZ(4)); scene.add(ambL);
+scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '2.99';
+const APP_VER = '3.12';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';
@@ -448,7 +453,61 @@ function buildShell() {                            // vanjska ljuska od kocaka o
   cells.forEach(c => { const g = gS[grp(c)]; g[0] = Math.min(g[0], c[1]); g[1] = Math.max(g[1], c[1]); });
   cells.forEach((c, j) => { const g = gS[grp(c)]; shellDelay[j] = 2.3 + 2.4 * (c[1] < 0 ? g[1] - c[1] : c[1] - g[0]) / (g[1] - g[0] + 1e-6); });   // kajzerica: od poda prema dolje
 }
+// Paviljon i kajzerica grade se baš od kockica koje su u tom trenutku u zraku: svaka odleti na svoje mjesto u zidu i tek ondje poprimi njegovu boju. Pod u međuvremenu popune ostale.
+const PB_FLY = 1.05, PB_PAINT = 0.45; let pb = null, dhide = null;
+function buildPavBricks() {                          // svaki kvadar modela razrezan na kockice koje ga točno ispune, bez zaokruživanja i razmaka: složena zgrada jednaka je modelu
+  const B = pavPos.map((p, i) => { const s = pavSc[i]; return [p.x - s.x / 2, p.y - s.y / 2, p.z - s.z / 2, p.x + s.x / 2, p.y + s.y / 2, p.z + s.z / 2]; }), pos = [], siz = [], col = [], E = 1e-4;
+  B.forEach((b, bi) => {
+    const sx = b[3] - b[0], sy = b[4] - b[1], sz = b[5] - b[2], cu = U * 1.4, nx = Math.max(1, Math.round(sx / cu)), ny = Math.max(1, Math.round(sy / cu)), nz = Math.max(1, Math.round(sz / cu)), w = sx / nx, h = sy / ny, d = sz / nz;
+    const near = B.filter((o, oi) => oi !== bi && o[0] < b[3] && o[3] > b[0] && o[1] < b[4] && o[4] > b[1] && o[2] < b[5] && o[5] > b[2]);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      if (i && j && k && i < nx - 1 && j < ny - 1 && k < nz - 1) continue;   // samo vanjska ljuska
+      const x = b[0] + i * w, y = b[1] + j * h, z = b[2] + k * d;
+      if (near.some(o => x > o[0] + E && x + w < o[3] - E && y > o[1] + E && y + h < o[4] - E && z > o[2] + E && z + d < o[5] - E)) continue;   // skriveno u drugom kvadru
+      pos.push(x + w / 2, y + h / 2, z + d / 2); siz.push(w, h, d); col.push(PAV[bi][6]);
+    }
+  });
+  const n = col.length, im = new THREE.InstancedMesh(unitBox, pavIM.material, n); ghostGroup.add(im);   // isti materijal kao model
+  return { im, n, p0: new Float32Array(pos), sz: new Float32Array(siz), col };
+}
+function startPavBuild() {
+  const V = buildPavBricks(), cand = [], rest = [], now = performance.now() / 1000;
+  for (let k = 0; k < debrisCount; k++) if (dstart[k] <= now) (dmode[k] === 5 ? cand : rest).push(k);
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const src = cand.concat(rest); let yP = 0, yK = 0; for (let i = 0; i < V.n; i++) { yP = Math.max(yP, V.p0[i * 3 + 1]); yK = Math.max(yK, -V.p0[i * 3 + 1]); }
+  dhide = new Float32Array(debrisCount);             // 0 = vidi se; inače trenutak u kojem se kockica opet pojavi, u podu
+  pb = { V, t0: now, a: new Float32Array(V.n * 3), r: new Float32Array(V.n * 3), dl: new Float32Array(V.n), c0: [], c1: [], state: new Uint8Array(V.n) };
+  for (let i = 0; i < V.n; i++) {
+    const k = src[i % src.length], ix = i * 3, y = V.p0[ix + 1], h = y >= 0 ? y / (yP || 1) : -y / (yK || 1);
+    pb.a[ix] = dpos[k * 3]; pb.a[ix + 1] = dpos[k * 3 + 1]; pb.a[ix + 2] = dpos[k * 3 + 2]; pb.r[ix] = drot[k * 3]; pb.r[ix + 1] = drot[k * 3 + 1]; pb.r[ix + 2] = drot[k * 3 + 2];
+    pb.dl[i] = 0.05 + 1.25 * h + 0.4 * Math.random();   // od poda prema vrhu tornja, odnosno prema krovu kajzerice
+    pb.c0.push(new THREE.Color(debrisCells[k].c)); pb.c1.push(new THREE.Color(V.col[i])); V.im.setColorAt(i, pb.c0[i]);
+    dhide[k] = now + 1.3 + Math.random() * 1.5;
+  }
+  V.im.instanceColor.needsUpdate = true; V.im.frustumCulled = false;
+  const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < pavPos.length; i++) pavIM.setMatrixAt(i, z); pavIM.instanceMatrix.needsUpdate = true;
+  pavBuildTick();
+}
+function pavBuildTick() {                            // vraća true kad je gotovo
+  const V = pb.V, t = performance.now() / 1000 - pb.t0, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), g = U * 0.98; let left = 0, paint = false;
+  for (let i = 0; i < V.n; i++) {
+    if (pb.state[i] === 2) continue; left++;
+    const ix = i * 3, u = Math.min(1, Math.max(0, (t - pb.dl[i]) / PB_FLY)), w = 1 - u * u * (3 - 2 * u), an = 0.55 * Math.min(t, pb.dl[i] + PB_FLY) * w, ca = Math.cos(an), sa = Math.sin(an);
+    if (pb.state[i] === 0) {
+      const ax = pb.a[ix] * ca + pb.a[ix + 2] * sa, az = -pb.a[ix] * sa + pb.a[ix + 2] * ca;   // dok čeka i leti, lagano kruži
+      p.set(V.p0[ix] + (ax - V.p0[ix]) * w, V.p0[ix + 1] + (pb.a[ix + 1] - V.p0[ix + 1]) * w, V.p0[ix + 2] + (az - V.p0[ix + 2]) * w);
+      q.setFromEuler(e.set((pb.r[ix] % 6.2832) * w, (pb.r[ix + 1] % 6.2832) * w, (pb.r[ix + 2] % 6.2832) * w)); V.im.setMatrixAt(i, m.compose(p, q, sc.set(V.sz[ix] + (g - V.sz[ix]) * w, V.sz[ix + 1] + (g - V.sz[ix + 1]) * w, V.sz[ix + 2] + (g - V.sz[ix + 2]) * w)));
+      if (u >= 1) pb.state[i] = 1;
+    }
+    const c = (t - pb.dl[i] - PB_FLY * 0.85) / PB_PAINT; if (c > 0) { paint = true; V.im.setColorAt(i, col.copy(pb.c0[i]).lerp(pb.c1[i], smoothstep(Math.min(1, c)))); if (c >= 1 && pb.state[i] === 1) pb.state[i] = 2; }
+  }
+  V.im.instanceMatrix.needsUpdate = true; if (paint) V.im.instanceColor.needsUpdate = true;
+  if (left) return false;
+  for (let i = 0; i < pavPos.length; i++) pavIM.setMatrixAt(i, m.compose(pavPos[i], q.identity(), pavSc[i])); pavIM.instanceMatrix.needsUpdate = true;   // gotove zgrade preuzmu mjesto
+  ghostGroup.remove(V.im); V.im.dispose(); pb = null; return true;
+}
 function revealPavilion() {
+  startPavBuild();
   pavGrowT0 = performance.now();                    // dijelovi rastu postepeno, ne odjednom
   pavShown = true;
   document.getElementById('mPah').hidden = true;   // gumb za tresenje nestaje
@@ -537,11 +596,22 @@ function rezRelease(t, pick) {                      // pick(kocka, slučajni bro
   });
   rezT.needsUpdate = true;
 }
-function rezTick(now) {                             // vidi se od prvog udarca; 3. udarac načne gornje katove, 4. skine fasadu, kostur na trenutak stoji gol pa se uruši kat po kat, 5. (eksplozija) odnese i presjek
+// Brzi udarci se ne gube nego čekaju red: sljedeći se izvrši tek kad je prethodna faza rušenja odigrana, a dok netko čeka, rušenje ide dvostruko brže.
+const HIT_WAIT = [0, 0.3, 0.3, 1.0, 3.6]; let hitQ = 0, hitAt = 0;   // najmanji razmak prije svakog udarca, u vremenu rušenja
+function hitSpud() {
+  if (!introDone || !debrisIM) return;
+  if (pressCount + hitQ >= PRESSES) { quake(0.05); return; }
+  hitQ++; if (!hitTick()) quake(0.05);               // i udarac koji čeka odmah malo zatrese kuglu
+}
+function hitTick() {
+  if (!hitQ || (rezIM && pressCount > 0 && (rezPress < pressCount || rezU.value - hitAt < HIT_WAIT[pressCount]))) return false;
+  hitQ--; hitAt = rezU.value; pressPahulje(); return true;
+}
+function rezTick(now, dt) {                             // vidi se od prvog udarca; 3. udarac načne gornje katove, 4. skine fasadu, kostur na trenutak stoji gol pa se uruši kat po kat, 5. (eksplozija) odnese i presjek
   if (!rezIM) return;
   if (!rezT0 && pressCount > 0) { rezT0 = now; rezIM.visible = true; }
   if (!rezT0) return;
-  const t = rezU.value = now - rezT0;
+  const t = rezU.value += dt * (hitQ ? 2 : 1);
   while (rezPress < pressCount) {
     rezPress++;
     if (rezPress === 3) rezRelease(t, (c, h) => c[4] && h < (c[2] >= 11 ? 0.6 : c[2] >= 6 ? 0.25 : 0) ? 0.2 + h * 1.6 : -1);
@@ -713,6 +783,118 @@ function finaleTick(now) {
 
 // ---------- sam kraj: paviljon i kajzerica se pretvore u kockice od 1 m i odmah eksplodiraju; zatim se pojavi tekst čestitke ----------
 const END_FLY = 4.5;
+// ---------- zdravica: dvije čaše od kockica; slože se od kockica koje izlete iz zgrada, pa se kucnu točno sa zvukom ----------
+const ZDR_TEXT = 3.9, ZDR_CLINK = ZDR_TEXT + 3.5, ZDR_H = 18;   // vremena od eksplozije zgrada (s); ZDR_H = visina čaše u kockicama
+const ZDR_X = 9.15, ZDR_REST = 0.14, ZDR_HIT = 0.349;           // razmak postolja i nagib: mirovanje i dodir (rad)
+let zdr = null;
+function zdrInit() {
+  const solid = [], wall = [], liq = [];
+  for (let y = 0; y < ZDR_H; y++) {
+    const rO = y === 0 ? 3.3 : y === 1 ? 1.5 : y < 7 ? 0.5 : y === 7 ? 1.5 : y === 8 ? 2.3 : 3.3;
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
+      const d = Math.hypot(x, z); if (d > rO) continue;
+      if (y < 8) solid.push([x, y, z]); else if (d > rO - 1.05) wall.push([x, y, z]); else if (y < 15) liq.push([x, y, z, y === 14]);
+    }
+  }
+  const sc = new THREE.Scene(); sc.environment = scene.environment;
+  const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-6, 12, 14); sc.add(key);
+  const cool = new THREE.DirectionalLight(0xb4c4dc, 1.0); cool.position.set(8, -6, 6); sc.add(cool); sc.add(new THREE.AmbientLight(0xffffff, 0.25));
+  const mk = (list, mat) => { const im = new THREE.InstancedMesh(unitBox, mat, list.length * 2); im.frustumCulled = false; sc.add(im); return im; };
+  const vox = []; for (let i = 0; i < endV.n; i++) vox.push(i); for (let i = vox.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [vox[i], vox[j]] = [vox[j], vox[i]]; } let nv = 0;   // svaka kockica čaše je jedna kockica zgrade
+  const parts = [
+    { list: solid, col: () => new THREE.Color('#eef2f8'), mat: new THREE.MeshStandardMaterial({ roughness: 0.45 }), k: 0.95 },
+    { list: liq, col: c => new THREE.Color(c[3] ? '#ffd95e' : ['#ffae00', '#f59a00', '#ffba1c'][Math.abs(c[0] * 3 + c[1] * 5 + c[2] * 7) % 3]), mat: new THREE.MeshStandardMaterial({ roughness: 0.4, emissive: 0xb06400, emissiveIntensity: 0.4 }), k: 0.97 },
+    { list: wall, col: () => new THREE.Color('#dcebff'), mat: new THREE.MeshStandardMaterial({ roughness: 0.15, transparent: true, opacity: 1, depthWrite: false }), k: 0.93, wall: true }
+  ];
+  for (const p of parts) {
+    p.im = mk(p.list, p.mat); p.c = []; const n = p.list.length * 2; p.vox = new Int32Array(n); p.rnd = new Float32Array(n); p.dl = new Float32Array(n); p.c0 = [];
+    for (let i = 0; i < n; i++) {
+      const c = p.list[i >> 1], v = vox[nv++ % vox.length]; endV.sel[v] = 1; p.vox[i] = v; p.rnd[i] = Math.random();
+      p.dl[i] = 0.75 + c[1] / ZDR_H * 1.0 + Math.random() * 0.35; p.c.push(p.col(c)); p.c0.push(new THREE.Color(endV.col[v]));   // čaše rastu od postolja prema rubu
+      p.im.setColorAt(i, p.c0[i]);
+    }
+  }
+  // iskre kod dodira: crvene zrake, žute kapi i pokoja bijela kockica
+  const sp = []; for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + (i - 2) * 0.46; for (let q = 0; q < 3; q++) sp.push({ ray: true, a, q, c: '#e8392b' }); }
+  for (let i = 0; i < 26; i++) sp.push({ a: Math.PI / 2 + (Math.random() - 0.5) * 1.9, v: 9 + Math.random() * 13, z: (Math.random() - 0.5) * 9, s: 0.45 + Math.random() * 0.45, c: i % 4 === 3 ? '#eef2f8' : '#ffb300', w: (Math.random() - 0.5) * 12 });
+  const spk = mk(sp.slice(0, Math.ceil(sp.length / 2)), new THREE.MeshStandardMaterial({ roughness: 0.5, emissive: 0x331005, emissiveIntensity: 0.4 })); spk.count = sp.length; sp.forEach((q, i) => spk.setColorAt(i, new THREE.Color(q.c)));
+  const bub = []; for (let i = 0; i < 18; i++) bub.push({ g: i % 2, x: Math.floor(Math.random() * 5) - 2, z: 2.1 + Math.random() * 0.5, ph: Math.random(), v: 0.25 + Math.random() * 0.25 });
+  const bIM = mk(bub.slice(0, 9), new THREE.MeshStandardMaterial({ color: 0xfff6cf, roughness: 0.3 }));
+  const cam = new THREE.PerspectiveCamera(24, 1, 1, 400);
+  zdr = { sc, cam, parts, sp, spk, bub, bIM, hit: -9, last: 0, th: ZDR_REST, slosh: 0, vs: 0, thP: ZDR_REST };
+  const g = document.getElementById('glow'); g.style.opacity = '0'; zdrFit(); window.addEventListener('resize', zdrFit);
+}
+function zdrFit() {                                  // čaše su uvijek ispod teksta, na oko 63% visine ekrana
+  const asp = innerWidth / innerHeight, vh = Math.max(58, 44 / asp), c = zdr.cam, D = vh / 2 / Math.tan(12 * Math.PI / 180);
+  c.aspect = asp; const cy = ZDR_H / 2 + vh * 0.15; c.position.set(0, cy + D * Math.sin(0.13), D * Math.cos(0.13)); c.lookAt(0, cy, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
+  const p = new THREE.Vector3(0, -1.2, 0).project(c); document.getElementById('glow').style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+}
+function zdrClink(te) { zdr.hit = te; if (!playBuf(caseBuf, 0.8)) sTone(0, 0.6, 'sine', 2900, 2900, 0.08); }
+function zdrAngle(te) {                              // nagib čaše: mirovanje, zamah unatrag, dodir, odskok
+  const Z = zdr, S = Z.swing === undefined ? ZDR_CLINK : Z.swing, u = te - S, rest = Z.done ? 0.24 : ZDR_REST;
+  if (u < -0.95) return rest;
+  if (u < -0.42) return rest + (0.03 - rest) * smoothstep((u + 0.95) / 0.53);
+  if (u < 0) { const q = (u + 0.42) / 0.42; return 0.03 + (ZDR_HIT - 0.03) * q * q; }
+  return 0.24 + (ZDR_HIT - 0.24) * Math.exp(-u * 2.6) * Math.cos(u * 7.5);   // nakon dodira ostanu nagnute jedna prema drugoj
+}
+function zdrTick(te) {
+  const Z = zdr, dt = Math.min(0.05, Math.max(0.001, te - Z.last)); Z.last = te; Z.te = te;
+  const S = Z.swing === undefined ? ZDR_CLINK : Z.swing;
+  if (te >= S && Z.hitFor !== S) { Z.hitFor = S; zdrClink(te); Z.done = true; Z.vs += 0.9; }
+  const th = Math.min(ZDR_HIT, zdrAngle(te)), acc = (th - Z.thP) / dt; Z.thP = th;
+  Z.vs += (-acc * 1.6 - 70 * Z.slosh - 3.2 * Z.vs) * dt; Z.slosh += Z.vs * dt; Z.slosh = Math.max(-0.35, Math.min(0.35, Z.slosh));   // tekućina se zaljulja pa smiri
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), G = [new THREE.Matrix4(), new THREE.Matrix4()], inv = [0, 0];
+  for (let g = 0; g < 2; g++) { const sg = g ? 1 : -1, lift = 3.3 * Math.sin(th) + Math.sin(te * 1.3 + g * 0.6) * 0.1; q.setFromEuler(e.set(0, 0, sg * th)); G[g].compose(p.set(sg * ZDR_X, lift, 0), q, sc.set(1, 1, 1)); inv[g] = sg; }
+  const ready = smoothstep(Math.min(1, Math.max(0, (te - 3.1) / 1.0)));
+  // veza dviju slika: gdje se na ekranu vidi kockica iz kugle, tamo (i te veličine) počinje kockica čaše
+  const zD = Z.cam.position.length(), tz = Math.tan(12 * Math.PI / 180), tm = Math.tan(camera.fov * Math.PI / 360), cd = camera.position.distanceTo(controls.target), rt = zD * tz / (cd * tm), A = new THREE.Vector3(), q2 = new THREE.Quaternion(), qg = new THREE.Quaternion();
+  if (te < 4.2) { camera.updateMatrixWorld(); endV.im.updateWorldMatrix(true, false); }
+  for (const P of Z.parts) {
+    if (P.wall) P.mat.opacity = 1 - 0.8 * ready;
+    const moving = te < 4.2;
+    for (let i = 0; i < P.list.length * 2; i++) {
+      const c = P.list[i >> 1], g = i & 1, u = Math.min(1, Math.max(0, (te - P.dl[i]) / 1.75)), k = smoothstep(u);
+      let sy = P.k, y = c[1];
+      if (P.list === Z.parts[1].list && c[1] === 14 && u >= 1) { const h = Math.max(-0.85, Math.min(1.5, -c[0] * inv[g] * (Math.tan(th) * 0.95 + Z.slosh))); sy = P.k + h; y += h / 2; }   // površina ostaje vodoravna i ljulja se
+      p.set(c[0], y, c[2]).applyMatrix4(G[g]);
+      if (u < 1) {
+        const v = P.vox[i], vx = v * 3, w = 1 - k;
+        endPath(v, te, A).applyMatrix4(endV.im.matrixWorld).applyMatrix4(camera.matrixWorldInverse);   // položaj u eksploziji, gledano kamerom
+        const s0 = U * 0.98 * rt, zc = Math.min(-zD * 0.35, -zD + (A.z + cd) * rt); A.set(A.x * rt, A.y * rt, zc).applyMatrix4(Z.cam.matrixWorld);
+        const ps = w * w * (5.5 + 2 * P.rnd[i]), rr = Math.hypot(c[0], c[2]) * (1 + 3.5 * w) + 4.5 * w, a0 = Math.atan2(c[2], c[0]) + ps;   // zatim u uskom vrtlogu oko osi čaše, kao na lončarskom kolu
+        p.set(Math.cos(a0) * rr, y + w * 3, Math.sin(a0) * rr).applyMatrix4(G[g]); p.lerp(A, w);
+        q.setFromEuler(e.set(endV.rot[vx] * te, endV.rot[vx + 1] * te, endV.rot[vx + 2] * te)); qg.setFromRotationMatrix(G[g]); q.slerp(qg, k);
+        const z = s0 + (P.k - s0) * k; sc.set(z, z, z);
+      } else { q.setFromRotationMatrix(G[g]); sc.set(P.k, sy, P.k); }
+      P.im.setMatrixAt(i, m.compose(p, q, sc));
+      if (moving) P.im.setColorAt(i, col.copy(P.c0[i]).lerp(P.c[i], smoothstep(Math.max(0, (u - 0.45) / 0.55))));
+    }
+    P.im.instanceMatrix.needsUpdate = true; if (moving) P.im.instanceColor.needsUpdate = true;
+  }
+  const h = te - Z.hit, cy = ZDR_H * Math.cos(ZDR_HIT) + 0.6;   // mjesto dodira
+  Z.sp.forEach((a, i) => {
+    let s = 0; q.identity();
+    if (h >= 0 && h < 2.4) {
+      if (a.ray) {                                  // crvene zrake, kao na znaku zdravice
+        const d = 2.2 + a.q * 1.15 + 3.2 * (1 - Math.exp(-h * 5)), on = Math.min(1, h / 0.08) * (1 - smoothstep(Math.min(1, Math.max(0, (h - 1.1 - a.q * 0.12) / 0.6))));
+        p.set(Math.cos(a.a) * d, cy + Math.sin(a.a) * d, 1.5); s = 0.95 * on; q.setFromEuler(e.set(0, 0, a.a));
+      } else {
+        p.set(Math.cos(a.a) * a.v * h, cy - 1 + Math.sin(a.a) * a.v * h - 13 * h * h, a.z * h + 1); s = a.s * Math.max(0, 1 - Math.max(0, h - 1.1) / 1.1); q.setFromEuler(e.set(a.w * h, a.w * h * 0.7, 0));
+      }
+    }
+    Z.spk.setMatrixAt(i, m.compose(p, q, sc.set(s, s, s)));
+  });
+  Z.spk.instanceMatrix.needsUpdate = true;
+  Z.bub.forEach((b, i) => {                          // mjehurići
+    const u = (b.ph + te * b.v) % 1, s = 0.34 * ready * Math.sin(Math.PI * u); q.setFromRotationMatrix(G[b.g]); p.set(b.x, 8.5 + u * 5.6, b.z).applyMatrix4(G[b.g]); Z.bIM.setMatrixAt(i, m.compose(p, q, sc.set(s, s, s)));
+  });
+  Z.bIM.instanceMatrix.needsUpdate = true;
+  if (te > 2.9 && !Z.lit) { Z.lit = true; document.getElementById('glow').style.opacity = '1'; }
+  if (te > END_FLY + 0.5 && world.visible) world.visible = false;   // od kugle više nema ničega
+}
+canvas.addEventListener('pointerdown', () => {       // dodir na kraju: čaše se ponovno kucnu
+  if (!zdr || !zdr.done) return; const S = zdr.swing === undefined ? ZDR_CLINK : zdr.swing; if (zdr.te < S + 1) return; zdr.swing = zdr.te + 0.97;
+});
 let endV = null;
 function buildEndVoxels() {                          // paviljon i kajzerica kao ljuska od kockica od 1 m, u bojama modela
   const WB = PAV.map((b, i) => { const p = pavPos[i], s = pavSc[i]; return [p.x - s.x / 2, p.x + s.x / 2, p.y - s.y / 2, p.y + s.y / 2, p.z - s.z / 2, p.z + s.z / 2, b[6], s.x * s.y * s.z]; });
@@ -743,30 +925,32 @@ function buildEndVoxels() {                          // paviljon i kajzerica kao
     let ex = pos[q * 3] + a * 0.5, ey = pos[q * 3 + 1] + b2 * 0.5, ez = pos[q * 3 + 2] + d2 * 0.5; const L = Math.hypot(ex, ey, ez) || 1; dir[q * 3] = ex / L; dir[q * 3 + 1] = ey / L; dir[q * 3 + 2] = ez / L;   // svaka kockica od svog mjesta prema van
     sp[q] = 0.7 + Math.random() * 1.6; rot[q * 3] = Math.random() * 6; rot[q * 3 + 1] = Math.random() * 6; rot[q * 3 + 2] = Math.random() * 6;
   }
-  return { im, n, p0, inner, dir, sp, rot };
+  return { im, n, p0, inner, dir, sp, rot, col, sel: new Uint8Array(n) };
+}
+const endAx = new THREE.Vector3(0, 1, 0);
+function endPath(i, u, out) {                        // put kockice zgrade nakon eksplozije: prema van i ujedno u vrtlog oko uspravne osi
+  const E = endV, ix = i * 3, d = E.sp[i] * ((1 - Math.exp(-u * 1.5)) * 1.45 + 0.1 * u);
+  return out.set(E.p0[ix] + E.dir[ix] * d, E.p0[ix + 1] + E.dir[ix + 1] * d * 0.9, E.p0[ix + 2] + E.dir[ix + 2] * d).applyAxisAngle(endAx, 3.4 * (1 - Math.exp(-u * 0.95)) + 0.35 * u);
 }
 function endTick(ts) {                               // ts: vrijeme od pucanja kugle
   const te = ts - CUBE_T; if (te < 0) return;
   if (!endV) {
     endV = buildEndVoxels(); pavIM.visible = false;   // zgrade se zamijene istim kockicama
+    endV.im.updateWorldMatrix(true, false); endAx.set(0, 1, 0).applyQuaternion(camera.quaternion).transformDirection(endV.im.matrixWorld.clone().invert());
+    zdrInit();                                        // dio kockica odmah dobije svoje mjesto u čašama
   }
   const E = endV, m = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), g = U * 0.98;
   if (!E.burst) { E.burst = true; sfx.crack(true); playBuf(rumBuf, 0.7, 1.15, 0, 1.2, 2.0); }   // zgrade odmah eksplodiraju
-  for (let i = 0; i < E.n; i++) {
-    const ix = i * 3;
-    {                                                 // eksplozija: kockice odlete u prostor, vrte se, smanjuju i nestaju
-      const u = te, d = E.sp[i] * (1 - Math.exp(-u * 1.2)) * 2.2 + E.sp[i] * 0.15 * u, f = Math.max(0, 1 - u / END_FLY);
-      pp.set(E.p0[ix] + E.dir[ix] * d, E.p0[ix + 1] + E.dir[ix + 1] * d, E.p0[ix + 2] + E.dir[ix + 2] * d);
-      eu.set(E.rot[ix] * u, E.rot[ix + 1] * u, E.rot[ix + 2] * u); sc.set(g * f, g * f, g * f);
-    }
-    q.setFromEuler(eu); m.compose(pp, q, sc); E.im.setMatrixAt(i, m);
+  const f = Math.max(0, 1 - Math.pow(te / END_FLY, 1.5));
+  if (world.visible) for (let i = 0; i < E.n; i++) {   // ostale kockice kruže u vrtlogu, smanjuju se i nestaju
+    const ix = i * 3, k = E.sel[i] ? 0 : g * f; endPath(i, te, pp);
+    q.setFromEuler(eu.set(E.rot[ix] * te, E.rot[ix + 1] * te, E.rot[ix + 2] * te)); E.im.setMatrixAt(i, m.compose(pp, q, sc.set(k, k, k)));
   }
   E.im.instanceMatrix.needsUpdate = true;
-  if (te > 1.2 && !E.text) {                        // kraj: čestitka
-    E.text = true; endHum = true; countEvent('kraj'); setTimeout(() => { if (!playBuf(caseBuf, 0.8)) sTone(0, 0.6, 'sine', 2900, 2900, 0.08); }, 3500);   // zdravica: čaše zazvone kad čovjek taman pročita poruku
-    const tx = document.createElement('div');
-    tx.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(86vw,520px);text-align:center;color:#eef1f5;font:500 24px/1.45 system-ui,sans-serif;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.6)';
-    tx.innerHTML = 'Neke stvari nisu u našim rukama... ali čaše jesu.<div style="margin-top:14px;font-size:44px;line-height:1.2">🥂</div>';
+  zdrTick(te);
+  if (te > ZDR_TEXT && !E.text) {                   // kraj: čaše su složene, pojavi se čestitka
+    E.text = true; endHum = true; countEvent('kraj');
+    const tx = document.createElement('div'); tx.id = 'cestitka'; tx.innerHTML = 'Neke stvari nisu<br>u našim rukama...<br>ali čaše jesu.';
     document.body.appendChild(tx); requestAnimationFrame(() => { tx.style.opacity = '1'; });
     {                                               // lagani snijeg pada preko čestitke
       const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:21;pointer-events:none;opacity:0;transition:opacity 2s';
@@ -966,8 +1150,8 @@ const SAT_SEC = (() => {                             // sekunde do ponoći nakon
   return a;
 })();
 const satEl = document.createElement('div'); satEl.id = 'sat';
-satEl.style.cssText = 'position:fixed;top:8px;right:12px;z-index:6;width:52px;height:52px;pointer-events:none;opacity:0;transition:filter .6s, opacity 1.2s';
-satEl.innerHTML = '<svg viewBox="-50 -50 100 100" width="52" height="52"><circle r="46" fill="rgba(29,33,41,.82)" stroke="#8a93a3" stroke-width="2.5" id="satRim"/>' +
+satEl.style.cssText = 'position:fixed;left:0;top:0;z-index:6;width:52px;height:52px;pointer-events:none;opacity:0;transition:filter .6s, opacity 1.2s';
+satEl.innerHTML = '<svg viewBox="-50 -50 100 100" width="100%" height="100%" style="display:block"><circle r="46" fill="rgba(29,33,41,.82)" stroke="#8a93a3" stroke-width="2.5" id="satRim"/>' +
   Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r0 = i ? 39 : 33, r1 = 43; return '<line x1="' + (Math.sin(a) * r0).toFixed(1) + '" y1="' + (-Math.cos(a) * r0).toFixed(1) + '" x2="' + (Math.sin(a) * r1).toFixed(1) + '" y2="' + (-Math.cos(a) * r1).toFixed(1) + '" stroke="#c9ced8" stroke-width="' + (i ? 2 : 4) + '" stroke-linecap="round"/>'; }).join('') +
   '<line id="satH" x1="0" y1="5" x2="0" y2="-22" stroke="#e8ecf2" stroke-width="5" stroke-linecap="round"/><line id="satM" x1="0" y1="7" x2="0" y2="-36" stroke="#e8ecf2" stroke-width="3" stroke-linecap="round"/><circle r="3.5" fill="#e8ecf2"/></svg>';
 document.body.appendChild(satEl);
@@ -977,8 +1161,21 @@ function satDraw(sec) {                              // sec: sekunde do ponoći
   const t = 24 * 3600 - sec, mA = (t % 3600) / 3600 * 360, hA = (t % 43200) / 43200 * 360;
   satM.setAttribute('transform', 'rotate(' + mA.toFixed(2) + ')'); satH.setAttribute('transform', 'rotate(' + hA.toFixed(2) + ')');
 }
+const optsOn = () => { const b = document.getElementById('rotm'); return !!b && b.style.display !== 'none'; };   // skrivene opcije su otvorene (10 dodira na potpis)
+let satP = null;
+function satPlace(dt) {                              // sat je u sredini iznad kugle, otprilike na pola puta do vrha ekrana; uz otvorene opcije vrati se gore desno, da oslobodi mjesto tipki
+  const W = innerWidth, H = innerHeight; let to;
+  if (optsOn()) to = [W - 12 - 52, 8, 52];
+  else {
+    const c = globe.getWorldPosition(new THREE.Vector3()), d = Math.max(R * 1.01, camera.position.distanceTo(c)), r = Math.tan(Math.asin(R / d)) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * H / 2, p = c.project(camera), z = Math.min(76, H * 0.12);
+    to = [(p.x + 1) / 2 * W - z / 2, Math.max(10, ((1 - p.y) / 2 * H - r) * 0.43 - z / 2), z]; to[0] = Math.max(10, Math.min(W - z - 10, to[0]));
+  }
+  if (!satP || !satOn) satP = to; else { const a = 1 - Math.exp(-dt * 9); satP = satP.map((v, i) => v + (to[i] - v) * a); }
+  satEl.style.left = satP[0].toFixed(1) + 'px'; satEl.style.top = satP[1].toFixed(1) + 'px'; satEl.style.width = satEl.style.height = satP[2].toFixed(1) + 'px';
+}
 let satOn = false;                                  // sat se pojavi tek kad su paviljon i kajzerica izgrađeni
 function satTick(dt) {
+  if (!finale) satPlace(dt);
   if (!satOn && pavShown && !pavGrowT0) { satOn = true; satEl.style.opacity = '1'; }
   if (Math.abs(satShown - satTarget) < 0.05) { satShown = satTarget; } else satShown += (satTarget - satShown) * Math.min(1, dt * 7);
   satDraw(satShown);
@@ -994,6 +1191,19 @@ function satStep(n0) {                               // korak n (pritisci + udar
 }
 satDraw(satShown);
 const SNOW_WHITE = 0.22;                            // udio sporih bijelih kocaka koje ostaju snijeg (ostale boje 0,05)
+let rubC = null;
+function rubble(p) {                                // kamo kocka padne: nepravilna hrpa ruševina, gušća i viša u sredini; crijep i fasada se pomiješaju, pa na podu nema crteža krova
+  if (!rubC) { const q = debrisCells.slice(0, poolCount); rubC = worldCentre(q.reduce((a, c) => a + c.x, 0) / q.length, q.reduce((a, c) => a + c.y, 0) / q.length, 0, 1); }
+  const G = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; let x = p.x, z = p.z;
+  for (let t = 0; t < 12; t++) {
+    const pull = 0.25 + 0.5 * Math.random(), sp = 0.75 + 0.35 * Math.random();
+    x = p.x + (rubC.x - p.x) * pull + G() * sp; z = p.z + (rubC.z - p.z) * pull + G() * sp;
+    const X = x / U + CX, Yp = -z / U + CY, inMuo = (X > 15 && X < 46 && Yp > -45 && Yp < 17) || (X > -44 && X < 46 && Yp > -45 && Yp < -13);   // ne kroz dio škole koji još stoji
+    if (!inMuo && Math.hypot(x, z) < RIM * 0.9) break;
+  }
+  const d = Math.hypot(x - rubC.x, z - rubC.z);
+  return [x, Math.random() * 0.17 * Math.exp(-d * d / 0.55), z];
+}
 function pressPahulje() {
   if (!introDone) return;                            // za vrijeme uvoda (gradnje) dodiri ne rade ništa; inače svaki pritisak je potres i ruši sljedeći dio
   if (!debrisIM) return;
@@ -1037,6 +1247,7 @@ function pressPahulje() {
       let x, y, z; do { x = Math.random() * 2 - 1; y = -Math.random(); z = Math.random() * 2 - 1; } while (x * x + y * y + z * z > 1 || y > -0.15);
       dmv.set([x * RIM * 0.85, y * RIM * 0.85, z * RIM * 0.85], k * 3);
     } else dmv.set([p.x / hl * (0.3 + Math.random() * 0.3), 1.5 + Math.random() * 0.5, p.z / hl * (0.3 + Math.random() * 0.3)], k * 3);
+    if (dmode[k] === 1) dmv.set(rubble(p), k * 3);
   }
   if (sinkOn) {                                     // šesti klik: 5% ostaje pahuljice, ostale kocke čine čvrst pod
     const free = [];
@@ -1328,7 +1539,8 @@ function stepDebris(dt) {
       const u = Math.min(1, tt / HOP_T), e2 = 1 - u, yF = floorB + k2 / 2, hl = Math.hypot(sx, sz) || 1, sm = smoothstep(u);
       const hj = (k * 0.618034) % 1, hk = (k * 0.414214) % 1, hb = (k * 0.732051) % 1;   // nasumični pomak i odskok po kocki
       const jx = (hj - 0.5) * 0.3 * sm, jz = (hk - 0.5) * 0.3 * sm, amp = 0.04 + 0.06 * hb;
-      p.set(sx + sx / hl * 0.12 * sm + jx, yF + (sy - yF) * e2 * e2 + amp * Math.sin(Math.PI * u) + 0.03 * e2 * Math.abs(Math.sin(4 * Math.PI * u)), sz + sz / hl * 0.12 * sm + jz);
+      const lx = dmv[ix], ly = dmv[ix + 1] * sm, lz = dmv[ix + 2];   // mjesto u hrpi
+      p.set(sx + (lx - sx) * sm + jx * 0.2, yF + ly + (sy - yF) * e2 * e2 + amp * Math.sin(Math.PI * u) + 0.03 * e2 * Math.abs(Math.sin(4 * Math.PI * u)), sz + (lz - sz) * sm + jz * 0.2);
     } else if (mode === 8) {                          // kroz pod: pada, prođe kroz ravninu i ispuni donji dio kugle
       const u = Math.min(1, tt / FALL_T), e = u * u, tx = dmv[ix], ty = dmv[ix + 1], tz = dmv[ix + 2];
       if (u < 1) p.set(sx + (tx - sx) * e, sy + (ty - sy) * e, sz + (tz - sz) * e);
@@ -1376,6 +1588,7 @@ function stepDebris(dt) {
     e.set(drot[ix], drot[ix + 1], drot[ix + 2]); q.setFromEuler(e);
     if (tile) q.premultiply(floorQ);                  // i okreće se zajedno s pločom
     if (mode === 7 && dsnow[k] === 4) sc.set(0, 0, 0); else if (mode === 12) { const f = Math.max(0, 1 - Math.max(0, (finale.ts || 0) - (CUBE_T - 4)) / 4); sc.set(k2 * f, k2 * f, k2 * f); } else if (tile && fold > 0) { const g = k2 + (slotP * 1.002 - k2) * smoothstep(fold); sc.set(g, k2, g); } else sc.set(k2, k2, k2);   // na kraju se kocke smanje i nestanu do 10. sekunde   // kocka koja je otišla u ljusku nestaje iz kugle
+    if (dhide && dhide[k]) { const b = (now - dhide[k]) / 0.5; if (b <= 0) sc.set(0, 0, 0); else if (b < 1) sc.multiplyScalar(smoothstep(b)); else dhide[k] = 0; }   // kockica je u zidu; u podu je zamijeni nova
     if (onBoat && mode === 4 && dsettle && dsettle[k]) m.compose(pB.copy(p).applyMatrix4(pavIM.matrix), q, sc); else m.compose(p, q, sc);   // snijeg na krovu njiše se s brodom
     debrisIM.setMatrixAt(k, m);
     dpos.set([p.x, p.y, p.z], ix);                  // zadnji položaj (pahuljice kreću odavde)
@@ -1428,7 +1641,7 @@ function step(dt, t) {
 }
 
 // ---------- dodir: pritisci u odbrojavanju i kuckanje po staklu ----------
-controls.addEventListener('start', () => { if (pressCount < PRESSES) { if (introDone && debrisIM) sfx.tap(); pressPahulje(); } });   // u odbrojavanju svaki pritisak uz tutnju daje i kuckanje po staklu
+controls.addEventListener('start', () => { if (pressCount < PRESSES) { if (introDone && debrisIM) sfx.tap(); hitSpud(); } });   // u odbrojavanju svaki pritisak uz tutnju daje i kuckanje po staklu
 let down = null;
 const tapPtrs = new Set();
 canvas.addEventListener('pointerdown', e => { tapPtrs.add(e.pointerId); if (tapPtrs.size > 1) { if (down) down.multi = true; return; } down = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false }; });
@@ -1442,7 +1655,7 @@ canvas.addEventListener('pointerup', e => {
   if (moved > 8 || dt > 400 || multi) return;  // povlačenje, zoom, dugi pritisak ili dva prsta: nema udarca
   if (pressCount >= PRESSES && debrisIM && pavShown && !pavGrowT0 && performance.now() / 1000 > pavSwirlAt + 2.5) tapGlobe();   // jedan kratak dodir = udarac po staklu, tek kad su paviljon i kajzerica izgrađeni i pod složen
 });
-document.getElementById('mPah').addEventListener('click', pressPahulje);   // gumb s brojem pritisaka radi isto kao dodir kugle
+document.getElementById('mPah').addEventListener('click', hitSpud);   // gumb s brojem pritisaka radi isto kao dodir kugle
 modelReady.then(() => { document.getElementById('loading').style.display = 'none'; });
 
 // ---------- info, petlja ----------
@@ -1546,7 +1759,7 @@ function flipTick(now) {                            // okret gumbom i natpis gum
     world.quaternion.slerpQuaternions(flipQ.q0, flipQ.q1, e);
     if (k >= 1) { flipQ = null; boatKick(0.7); }     // brod nakon okreta pljusne i zaljulja se
   }
-  const show = pavShown && !finale;
+  const show = pavShown && !finale && optsOn();   // tipka za drugu zgradu postoji samo u skrivenim opcijama
   if (flipBtn.hidden === show) flipBtn.hidden = !show;
   if (show) {
     const nUp = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion), cv = camera.position.clone().sub(controls.target).normalize(), d = nUp.dot(cv);   // s koje strane poda je kamera
@@ -1562,12 +1775,26 @@ const BOAT_MIN = -60, BOAT_MAX = 60;                // brod: pogled od ispod mor
 let boatSide = 1, boatElev = 8;                     // brod: koja je zgrada gore i nagib pogleda
 // Svjetlo: u načinu 3 sunce je vezano za kuglu, pa je donja strana (kajzerica) u sjeni kao i s osi; u ostalima stoji u prostoru
 const SUN0 = sunL.position.clone(); let sunK = 0;
-function sunTick(dt) {
-  const to = rotMode === 3 ? 1 : 0; if (!to && !sunK && sunYaw === sunTo) return;
+const sunQ = new THREE.Quaternion(), sunPrev = new THREE.Quaternion(); let sunInit = false;
+function sunTick(dt) {                               // svjetlo uvijek dolazi odozgo, gledano od mora: prati kuglu dok je okrećeš, pa je pogled odozdo u sjeni (kao s osi); kad se zgrade zamijene, opet obasjava gornju
   sunYaw = Math.abs(sunTo - sunYaw) < 0.002 ? sunTo : sunYaw + (sunTo - sunYaw) * Math.min(1, dt * 2.5);
-  sunK = to ? Math.min(1, sunK + dt / 0.6) : Math.max(0, sunK - dt / 0.6);
-  sunL.position.copy(SUN0).applyAxisAngle(new THREE.Vector3(0, 1, 0), sunYaw).applyQuaternion(new THREE.Quaternion().slerp(world.quaternion, sunK));
-  const ny = new THREE.Vector3(0, 1, 0).applyQuaternion(world.quaternion).y, e = 1 - sunK * 0.3 * (1 - ny);   // i svjetlo okoline je slabije na donjoj strani
+  const free = rotMode >= 3, Y = new THREE.Vector3(0, 1, 0), vw = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+  if (!sunInit) { sunInit = true; sunPrev.copy(world.quaternion); }
+  if (free) {
+    if (!flipQ) sunQ.premultiply(world.quaternion.clone().multiply(sunPrev.clone().invert())).normalize();
+    if (!ptrs.size && !flipQ) {                      // nakon prebacivanja preko pola svjetlo mekano prijeđe na zgradu koja je sada gore
+      const n = Y.clone().applyQuaternion(world.quaternion), want = n.dot(Y.clone().applyQuaternion(camera.quaternion)) < 0 ? n.negate() : n, has = Y.clone().applyQuaternion(sunQ), d = has.dot(want);
+      if (d < 0.99999) {
+        const q = new THREE.Quaternion(), a = 1 - Math.exp(-dt * 3.5);
+        if (d < -0.98) q.setFromAxisAngle(vw.clone().addScaledVector(want, -vw.dot(want)).normalize(), Math.max(0.02, Math.PI * a)); else q.slerp(new THREE.Quaternion().setFromUnitVectors(has, want), a);
+        sunQ.premultiply(q).normalize();
+      }
+    }
+  } else sunQ.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 5));
+  sunPrev.copy(world.quaternion);
+  sunK = free ? Math.min(1, sunK + dt / 0.6) : Math.max(0, sunK - dt / 0.6);
+  sunL.position.copy(SUN0).applyAxisAngle(Y, sunYaw).applyQuaternion(sunQ);
+  const e = 1 - sunK * 0.6 * smoothstep(Math.min(1, Math.max(0, -vw.dot(Y.clone().applyQuaternion(sunQ)) / 0.5)));   // odozdo je i svjetlo okoline slabije
   for (const m of [pavIM, debrisIM, shellIM]) if (m) m.material.envMapIntensity = e;
 }
 let levelK = 0;                                     // snaga uspravljanja 0..1: raste postupno, da kugla ne trzne
@@ -1623,21 +1850,7 @@ let last = performance.now(), time = 0;
 (function loop() {
   const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
   if (pavGrowT0) {                                  // paviljon i kajzerica rastu od dna prema vrhu
-    const tg = (now - pavGrowT0) / 1000; let doneAll = true;
-    for (let i = 0; i < pavPos.length; i++) {
-      const q = Math.min(1, Math.max(0, (tg - pavDelay[i]) / 0.6)), f = q * q * (3 - 2 * q);
-      if (q < 1) doneAll = false;
-      pavIM.setMatrixAt(i, new THREE.Matrix4().compose(pavPos[i], new THREE.Quaternion(), pavSc[i].clone().multiplyScalar(Math.max(f, 0.0001))));
-    }
-    pavIM.instanceMatrix.needsUpdate = true;
-    if (shellIM) {
-      for (let j = 0; j < shellN; j++) {
-        if (!shellDone[j]) continue;
-        const q = Math.min(1, Math.max(0, (tg - shellDelay[j]) / 0.6)), f = q * q * (3 - 2 * q), sc2 = Math.max(2 * U * (1 - f), 1e-5);
-        shellIM.setMatrixAt(j, new THREE.Matrix4().compose(new THREE.Vector3(shellPos[j * 3], shellPos[j * 3 + 1], shellPos[j * 3 + 2]), new THREE.Quaternion(), new THREE.Vector3(sc2, sc2, sc2)));
-      }
-      shellIM.instanceMatrix.needsUpdate = true;
-    }
+    const doneAll = pavBuildTick();
     if (doneAll) pavGrowT0 = 0;
   }
   if (crackMesh.visible) {                          // pukotina raste za oko 0,6 s
@@ -1646,7 +1859,7 @@ let last = performance.now(), time = 0;
     crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
   }
   spinTick(dt); satTick(dt); flipTick(now);
-  controls.update(); step(dt, time); rezTick(now / 1000); foldTick(dt); boatTick(dt); sunTick(dt); applyQuake(now / 1000); hintTick(performance.now() / 1000);
+  controls.update(); step(dt, time); rezTick(now / 1000, dt); hitTick(); foldTick(dt); boatTick(dt); sunTick(dt); applyQuake(now / 1000); hintTick(performance.now() / 1000);
   if (!introDone) {
     const tn = performance.now() / 1000;
     const eb = document.getElementById('enter');
@@ -1678,6 +1891,7 @@ let last = performance.now(), time = 0;
     if (introT0 && tn - introT0 > BUILD_T + 1.8) { introDone = true; sunL.intensity = 1.5; ambL.intensity = 0.4; darkEl.remove(); barEl.style.opacity = ''; barEl.style.pointerEvents = ''; controls.enabled = true; document.body.classList.remove('preenter'); }
   }
   renderer.render(scene, camera);
+  if (zdr) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(zdr.sc, zdr.cam); renderer.autoClear = true; }
   requestAnimationFrame(loop);
 })();
 </script>
