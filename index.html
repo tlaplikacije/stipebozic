@@ -114,12 +114,13 @@ html,body{-webkit-tap-highlight-color:transparent}
   #skok.tiho div { visibility: hidden; }
   #skok { position: fixed; inset: 0; display: grid; place-items: center; color: #e3e7ed; font: 400 20px/1.6 system-ui, sans-serif; text-align: center; z-index: 39; background: #12151c; opacity: 0; transition: opacity .25s; pointer-events: none; } #skok.on { opacity: 1; pointer-events: auto; }   /* kratko zatamnjenje dok se rušenje preskače */
   #dialog ul { margin: 6px 0 0; padding-left: 17px; } #dialog li { margin: 5px 0; }
-  #oapp { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; }   /* tri riječi u istom retku, jednaki razmaci, od ruba do ruba teksta */
-  #oapp button { background: none; border: 0; padding: 0; min-height: 44px; font: 500 14.5px system-ui, sans-serif; color: #8e96a4; white-space: nowrap; cursor: pointer; transition: color .2s, opacity .3s, transform .3s; -webkit-tap-highlight-color: transparent; }
-  #oapp button.on { color: #f1f3f6; } #oapp svg { vertical-align: -2px; margin-left: 4px; transition: transform .25s; } #oapp.open svg { transform: rotate(180deg); }
-  #oapp .bok { opacity: 0; visibility: hidden; transform: translateX(-16px); } #oapp.open .bok { opacity: 1; visibility: visible; transform: none; }
-  @media (max-width: 350px) { #oapp button { font-size: 13px; } #oapp svg { margin-left: 2px; } }   /* vrlo uzak mobitel */
-  #dialog .otxt { font-size: 13px; color: #a3aab6; padding-bottom: 2px; } #dialog .otxt[hidden] { display: none; }
+  #oapp { margin-top: 4px; font-size: 13px; color: #a3aab6; }   /* stablo: O aplikaciji, a pod njim uvučeni ostali redci */
+  #oapp [hidden] { display: none; }
+  #oapp button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0; background: none; border: 0; font: 400 14px system-ui, sans-serif; color: #b4bbc7; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #oapp button[aria-expanded=true] { color: #f1f3f6; } #oapp button svg { flex: none; color: #8e96a4; transition: transform .2s; } #oapp button[aria-expanded=true] svg { transform: rotate(90deg); }
+  #oapp #oGlava { min-height: 44px; font-size: 16px; font-weight: 500; color: #f1f3f6; }
+  #oapp .grana { padding-left: 23px; } #oapp .list { padding: 0 0 8px 23px; }
+  #oapp #otkljucaj { width: auto; min-height: 38px; color: #cfe0ff; } #oapp #otkljucaj svg { color: inherit; }
   #close { background: none; border: 0; color: #a3a9b4; }
 </style>
 </head>
@@ -139,13 +140,13 @@ html,body{-webkit-tap-highlight-color:transparent}
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Blagdanska čestitka</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 3.81</p>
+  <p>Verzija 3.82</p>
   <p class="nl"><span>© 2026 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
-  <div id="oapp"><button type="button" class="on" aria-expanded="false">O aplikaciji<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="bok">3D prikaz</button><button type="button" class="bok">Zvukovi</button></div>
-  <div class="otxt" hidden>Izrađeno pomoću AI alata, s vlastitom analitikom koja ne bilježi osobne podatke.</div>
-  <div class="otxt" hidden><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, autori Ricardo Cabello (mrdoob) i suradnici, licenca MIT</div>
-  <div class="otxt" hidden>Zvukovi s <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabaya</a>, skraćeni i obrađeni, uvjeti Pixabay Content License.
+  <div id="oapp"><button type="button" id="oGlava" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>O aplikaciji</button>
+    <div class="grana" hidden>Izrađeno pomoću AI alata, s vlastitom analitikom koja ne bilježi osobne podatke.
+      <button type="button" class="red" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>3D prikaz</button><div class="list" hidden><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, autori Ricardo Cabello (mrdoob) i suradnici, licenca MIT</div>
+      <button type="button" class="red" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>Zvukovi</button><div class="list" hidden>Zvukovi s <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabaya</a>, skraćeni i obrađeni, uvjeti Pixabay Content License.
     <ul>
       <li>Čaše: „Toast Clink Glass Tink”, <a href="https://pixabay.com/users/lesiakower" target="_blank" rel="noopener">Lesiakower</a></li>
       <li>Tutnjava: „Earthquake Rumble Amp Cracking”, <a href="https://pixabay.com/users/themediaguy" target="_blank" rel="noopener">TheMediaGuy</a></li>
@@ -155,6 +156,9 @@ html,body{-webkit-tap-highlight-color:transparent}
       <li>Kucanje: „Bottle Glass Hit 3”, <a href="https://pixabay.com/users/soundreality" target="_blank" rel="noopener">SoundReality</a></li>
       <li>Pucanje stakla: „Glass Breaking”, <a href="https://pixabay.com/users/dragon-studio" target="_blank" rel="noopener">DRAGON-STUDIO</a></li>
     </ul>
+      </div>
+      <button type="button" class="red" id="oOpc" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>Skrivene opcije</button><div class="list" hidden><button type="button" id="otkljucaj"><span>Otključaj</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+    </div>
   </div>
 </div></div>
 <div id="skok"><div>Skrivene opcije su otključane.<br>Uživaj!</div></div>
@@ -3902,7 +3906,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '3.81';
+const APP_VER = '3.82';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -6001,19 +6005,21 @@ const overlay = document.getElementById('overlay');
   };
   natragUKuglu = () => { document.getElementById('skok').classList.add('tiho'); toggleOpts(); };
   const toggleOpts = () => { const show = !optsOn(); sndBtn.style.display = show ? '' : 'none'; rotBtn.style.display = show ? 'flex' : 'none'; if (show) { playInit(); freePlay(); } else optsClosed(); };
-  const oRow = document.getElementById('oapp'), oBtn = [...oRow.children], oTxt = [...document.querySelectorAll('#dialog .otxt')], dlg = document.getElementById('dialog'); let oCur = -1;
-  const oShow = k => {                               // O aplikaciji: -1 sklopljeno, 0 rečenica, 1 3D prikaz, 2 zvukovi
-    oCur = k; oRow.classList.toggle('open', k >= 0); oBtn[0].setAttribute('aria-expanded', k >= 0);
-    oBtn.forEach((b, i) => b.classList.toggle('on', i === Math.max(0, k))); oTxt.forEach((t, i) => { t.hidden = i !== k; });
+  const dlg = document.getElementById('dialog'), oGl = document.getElementById('oGlava'), oRed = [...document.querySelectorAll('#oapp .red')], oBr = document.querySelector('#otkljucaj span'); let oCur = -1;
+  const oSet = (b, on) => { b.setAttribute('aria-expanded', on); b.nextElementSibling.hidden = !on; };
+  let oBase = 16;                                    // visina na kojoj prozor inače stoji
+  const oShow = k => {                               // -1 sklopljeno, 0 otvoreno O aplikaciji, 1 do 3 otvoren i jedan redak u njemu; prozor se digne samo ako tekst inače ne bi stao
+    oCur = k; oSet(oGl, k >= 0); oRed.forEach((b, i) => oSet(b, i + 1 === k)); dlg.style.maxHeight = 'none';
+    const top = Math.max(16, Math.min(oBase, innerHeight - dlg.scrollHeight - 18)); dlg.style.marginTop = top + 'px'; dlg.style.maxHeight = innerHeight - top - 16 + 'px';
   };
-  const oPlace = () => {                             // prozor stoji tako da i najdulji tekst stane ispod: pri prebacivanju raste samo prema dolje
-    if (!overlay.classList.contains('open')) return; const c = oCur; let h = 0;
-    for (let k = 0; k < oTxt.length; k++) { oShow(k); h = Math.max(h, dlg.scrollHeight + 2); }
-    oShow(-1); const h0 = dlg.offsetHeight; oShow(c);
-    const top = Math.max(16, Math.min((innerHeight - h0) / 2, innerHeight - h - 24));
-    overlay.style.placeItems = 'start center'; dlg.style.marginTop = top + 'px'; dlg.style.maxHeight = innerHeight - top - 16 + 'px';
+  const oPlace = () => {
+    if (!overlay.classList.contains('open')) return; const c = oCur;
+    oRed[2].hidden = uKraju(); oBr.textContent = optsOn() ? 'Zaključaj' : 'Otključaj';   // dok kugla puca, opcija nema
+    overlay.style.placeItems = 'start center'; dlg.style.transition = 'none'; oShow(0); oBase = Math.max(16, (innerHeight - dlg.offsetHeight) / 2); oShow(c); dlg.offsetHeight; dlg.style.transition = 'margin-top .25s';
   };
-  oBtn.forEach((b, i) => b.addEventListener('click', () => oShow(i === 0 && oCur === 0 ? -1 : i)));
+  oGl.addEventListener('click', () => oShow(oCur >= 0 ? -1 : 0));
+  oRed.forEach((b, i) => b.addEventListener('click', () => oShow(oCur === i + 1 ? 0 : i + 1)));
+  document.getElementById('otkljucaj').addEventListener('click', () => { if (uKraju() || document.getElementById('skok').classList.contains('on')) return; overlay.classList.remove('open'); toggleOpts(); sigSet(false); });   // isto što i 10 dodira na ime
   addEventListener('resize', oPlace);
   new MutationObserver(() => { if (overlay.classList.contains('open')) { oShow(-1); oPlace(); dlg.scrollTop = 0; } }).observe(overlay, { attributes: true, attributeFilter: ['class'] });   // impresum se uvijek otvori sklopljen
   new MutationObserver(() => { if (!overlay.classList.contains('open')) sigWait(); }).observe(overlay, { attributes: true, attributeFilter: ['class'] });   // nakon zatvaranja prozorčića odbrojavanje kreće iznova
