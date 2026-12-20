@@ -92,9 +92,11 @@ html,body{-webkit-tap-highlight-color:transparent}
   #sigSvg #about:focus-visible text { text-decoration: underline; }
   #info { position: relative; }
   #flip { top: auto; bottom: var(--fb, 14%); left: var(--fx, 50%); white-space: nowrap; }   /* tipka Kajzerica / Kineski paviljon: ispod kugle, prati je kao sat (satPlace) */
+  body.opcije #kucni, body.opcije #kajzhint { opacity: 0 !important; transition-duration: .3s; }   /* u skrivenim opcijama nema uputa */
   #flip { transition: opacity .3s; animation: flipIn 1.2s; } @keyframes flipIn { from { opacity: 0; } }
   body.sigopen #flip { opacity: 0; pointer-events: none; }   /* dok je potpis otvoren, tipka se skloni kao i upute */
-  body.flipon #kucni, body.flipon #kajzhint { bottom: calc(var(--fb, 14%) + 68px); left: var(--fx, 50%); }   /* kad je tipka vidljiva, uputa je iznad nje */
+  #kucni { bottom: auto; top: var(--ht, 24%); left: var(--fx, 50%); transform: translate(-50%, -50%); }   /* između sata i kugle (satPlace) */
+  body.flipon #kajzhint { bottom: calc(var(--fb, 14%) + 68px); left: var(--fx, 50%); }   /* kad je tipka vidljiva, uputa je iznad nje */
   body.sigopen #kucni, body.sigopen #kajzhint { opacity: 0 !important; transition-duration: .3s; }   /* potpis i uputa se ne preklapaju */
   #overlay { z-index: 40 !important; }
   #dialog { box-sizing: border-box; width: min(88vw, 380px) !important; max-height: 80vh; overflow-y: auto; text-align: left; line-height: 1.45; }
@@ -123,7 +125,7 @@ html,body{-webkit-tap-highlight-color:transparent}
   <button id="close" aria-label="Zatvori">✕</button>
   <h2>Blagdanska čestitka</h2>
   <p>za sve koji su dio ŠPUD-ove priče</p>
-  <p>Verzija 3.47</p>
+  <p>Verzija 3.53</p>
   <p class="nl"><span>© 2026 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <p class="ai">Izrađeno pomoću AI alata</p>
@@ -3880,7 +3882,7 @@ controls.update();
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '3.47';
+const APP_VER = '3.53';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -3954,6 +3956,11 @@ let maxZ = 0; window.SPUD_DATA.kocke.forEach(c => { maxZ = Math.max(maxZ, c[2] +
       requestAnimationFrame(snow);
     })();
   }
+  eb.addEventListener('click', () => {                // cijeli zaslon na mobitelu i tabletu; gdje to nije dopušteno (npr. iPhone), čestitka radi kao i prije
+    const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fs || !matchMedia('(pointer: coarse)').matches) return;
+    try { const p = fs.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ništa */ }
+  });
   eb.addEventListener('click', () => { document.getElementById('enterSnow').style.opacity = '0'; document.getElementById('enterSnowF').style.opacity = '0'; audioUnlock(); entered = true; document.body.classList.add('entered'); enteredT = performance.now() / 1000; eb.style.opacity = '0'; eb.style.pointerEvents = 'none'; setTimeout(() => eb.remove(), 450); });
 }
 const darkEl = document.getElementById('dark'), barEl = document.getElementById('bar');
@@ -4011,7 +4018,8 @@ function crackRibbon(rs, widthScale) {               // trake pukotine na polumj
   geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
   return geo;
 }
-{
+function crackNew() {                               // nova prva pukotina (i nakon vraćanja sata, kad je staklo opet cijelo)
+  crackPaths.length = 0;
   const t0 = 0.6 + Math.random() * 0.5, p0 = Math.random() * Math.PI * 2;   // svaki put drugo mjesto početka
   const main = crackPath(t0, p0, 0.6 + (Math.random() - 0.5) * 0.4, 60, 0.02);
   crackPaths.push(main);
@@ -4020,6 +4028,7 @@ function crackRibbon(rs, widthScale) {               // trake pukotine na polumj
     crackPaths.push(crackPath(main[k].t, main[k].p, main[k].a + side * (1.0 + Math.random() * 0.3), 8, 0.01));
   }
 }
+crackNew();
 let crackGeo = crackRibbon(1.004, 1.0), crackGlowGeo = crackRibbon(1.001, 1.5);
 let crackVerts = crackGeo.attributes.position.count, crackFrom = 0;   // crackFrom: dio pukotine koji je već vidljiv prije produljenja
 
@@ -4027,7 +4036,7 @@ const crackMesh = new THREE.Mesh(crackGeo, new THREE.MeshStandardMaterial({ colo
 const crackLight = new THREE.Mesh(crackGlowGeo, new THREE.MeshStandardMaterial({ color: 0xe8f0f4, emissive: 0x9fb4bf, emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
 crackMesh.visible = false; crackLight.visible = false; crackGeo.setDrawRange(0, 0); crackGlowGeo.setDrawRange(0, 0);
 globe.add(crackMesh); globe.add(crackLight);
-let crackT0 = 0;
+let crackT0 = 0, crackHeal = 0, crackGone = false;   // crackHeal: pukotina se upravo povlači; crackGone: staklo je cijelo
 
 // ---------- materijali i kocke ----------
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -4480,6 +4489,11 @@ function buildRoofMap() {
 
 function extendCrack() {                             // pukotina se produlji s oba kraja: s vrha glavne pukotine i s njezina početka (u suprotnom smjeru)
   sfx.crack(false);
+  if (crackGone) {                                   // staklo je zacijelilo: pukne iznova, na drugom mjestu
+    crackGone = false; crackHeal = 0; crackTip = crackTipB = null; crackNew(); crackGeo.dispose(); crackGlowGeo.dispose();
+    crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5); crackVerts = crackGeo.attributes.position.count; crackFrom = 0;
+    crackMesh.geometry = crackGeo; crackLight.geometry = crackGlowGeo; crackMesh.visible = crackLight.visible = true; crackT0 = performance.now(); return;
+  }
   const m0 = crackPaths[0][0];
   const tipA = crackTip || crackPaths[0], lastA = tipA[tipA.length - 1];       // jedan kraj nastavlja od vrha zadnjeg produljenja
   const tipB = crackTipB || [{ t: m0.t, p: m0.p, a: m0.a + Math.PI, w: m0.w }], lastB = tipB[tipB.length - 1];   // drugi kraj kreće od početka glavne pukotine prema suprotnoj strani
@@ -4498,7 +4512,7 @@ const CRACK_AT = [3, 7, 12, 17];                    // pukotina se produlji nako
 const FINALE_TAPS = 22, RING_T = 0.8, SHARD_T = 5, CUBE_T = 10;
 let finale = null, fSide = null, f0 = null;
 function startFinale() {                             // pukotine se rašire po cijeloj kugli i podijele je na nepravilne komade
-  ['snd', 'rotm', 'sat'].forEach(id => { const el = document.getElementById(id), d = id === 'sat' ? 900 : 0; if (el) { el.style.pointerEvents = 'none'; setTimeout(() => { el.style.transition = 'opacity .6s'; el.style.opacity = '0'; }, d); setTimeout(() => { el.style.display = 'none'; }, d + 700); } });   // sat najprije bljesne na ponoć   // ponoć: ostaju samo poruka i gumb i
+  ['snd', 'rotm', 'tresi', 'magnet', 'vrtlog', 'bezg', 'sat'].forEach(id => { const el = document.getElementById(id), d = id === 'sat' ? 900 : 0; if (el) { el.style.pointerEvents = 'none'; setTimeout(() => { el.style.transition = 'opacity .6s'; el.style.opacity = '0'; }, d); setTimeout(() => { el.style.display = 'none'; }, d + 700); } });   // sat najprije bljesne na ponoć   // ponoć: ostaju samo poruka i gumb i
   const now = performance.now() / 1000, K = 7, seeds = [];
   for (let i = 0; i < K; i++) seeds.push(new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize());
   const sg = new THREE.SphereGeometry(R, 72, 54).toNonIndexed(), pos = sg.attributes.position, nTri = pos.count / 3;
@@ -4751,6 +4765,76 @@ function endTick(ts) {                               // ts: vrijeme od pucanja k
   }
 }
 const tapSide = new Map();
+// ---------- igra u skrivenim opcijama: tresenje (mobitelom ili tipkom) i magnet (kad je tipka uključena, kockice idu za prstom); ne pomiču sat i ne stvaraju pukotine ----------
+const play = { e: 0, v: [0, 0, 0], g: null, on: false, mag: false, t0: 0, p: null, hold: null, rel: false, btn: false, bt: 0, qt: 0, magOn: false, we: 0, wk: 0, zg: false };
+const playOK = () => satOn && !finale && optsOn();
+function onMotion(ev) {
+  if (!playOK()) return;
+  let a = ev.acceleration;
+  if (!a || a.x === null) {                          // uređaj ne odvaja težu: oduzmi spori prosjek
+    const b = ev.accelerationIncludingGravity; if (!b || b.x === null) return;
+    const g = play.g || (play.g = [b.x, b.y, b.z]); g[0] += (b.x - g[0]) * 0.08; g[1] += (b.y - g[1]) * 0.08; g[2] += (b.z - g[2]) * 0.08;
+    a = { x: b.x - g[0], y: b.y - g[1], z: b.z - g[2] };
+  }
+  const m = Math.hypot(a.x, a.y, a.z); if (m < 6) return;
+  const dt = Math.min(0.05, (ev.interval > 1 ? ev.interval / 1000 : ev.interval) || 0.016), c = Math.min(1, 30 / m) * dt * 0.5;
+  play.v[0] -= a.x * c; play.v[1] -= a.y * c; play.v[2] -= a.z * c;   // kockice zaostaju za staklom
+  play.e = Math.max(play.e, Math.min(1, (m - 6) / 16));
+}
+function playInit() {                                // poziva se dodirom koji otvori skrivene opcije, jer iPhone samo tada smije pitati za dopuštenje
+  if (play.on || typeof DeviceMotionEvent === 'undefined') return; play.on = true;
+  const add = () => window.addEventListener('devicemotion', onMotion);
+  try { if (DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().then(x => { if (x === 'granted') add(); else play.on = false; }).catch(() => { play.on = false; }); else add(); } catch (e) { play.on = false; }
+}
+function playLift(k, v) {                            // podigni kockicu iz poda
+  const ix = k * 3; if (!dkick || dkick.length !== debrisCount) dkick = new Uint8Array(debrisCount);
+  freeTile(k); dmode[k] = 4; dsnow[k] = 1; dkick[k] = 0;
+  dvel[ix] = (Math.random() - 0.5) * v; dvel[ix + 1] = (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.8) * v; dvel[ix + 2] = (Math.random() - 0.5) * v;
+}
+function playTick(now, dt) {                         // priprema sile za ovu sličicu; vraća null kad se ništa ne događa
+  const P = play; P.rel = false;
+  if (!playOK()) { P.e = P.we = P.wk = 0; P.mag = false; P.hold = null; if (P.zg || P.magOn) { P.zg = P.magOn = false; btnOn(magBtn, false); btnOn(zgBtn, false); } return null; }
+  P.wk += ((now < P.we ? 1 : 0) - P.wk) * (1 - Math.exp(-dt * 2.4)); if (P.wk < 0.02 && now >= P.we) P.wk = 0;
+  const one = ptrs.size === 1 ? [...ptrs.values()][0] : null;
+  if (P.mag && !one) { P.mag = false; P.rel = true; }
+  if (!P.mag && P.magOn && one && P.hold && !P.hold.no && !flipQ) {
+    P.mag = magPoint(one, true); if (P.mag) { P.t0 = now; spinVel.set(0, 0, 0); try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* ništa */ } } else P.hold.no = true;
+  }
+  if (P.mag) magPoint(one, false);
+  if (P.btn || now < P.bt) { P.e = 0.95; const a = 13 * Math.sin(now * 24) * Math.min(dt, 0.05); P.v[0] += a; P.v[1] += a * 0.35; if (now > P.qt) { P.qt = now + 0.22; quake(0.05); } }   // tipka: isti zamah lijevo-desno kao rukom
+  const sh = P.e > 0.02; if (!sh && !P.mag && !P.rel && !P.wk && !P.zg) { P.v.fill(0); return null; }
+  foldIdle = 0; lastStir = now; if (sh || now < P.we) lastShake = now;
+  const q = world.quaternion.clone().invert().multiply(camera.quaternion), v = new THREE.Vector3(...P.v).applyQuaternion(q); P.v.fill(0);
+  const F = { sh, e: P.e, v, mag: P.mag, rel: P.rel, m: P.p, wk: P.wk, wu: now < P.we, zg: P.zg, now, rg: Math.min(2.6, 0.9 + (now - P.t0) * 0.9) };
+  P.e *= Math.exp(-dt / 0.25); if (P.e < 0.02) P.e = 0;
+  return F;
+}
+function magPoint(o, first) {                        // točka na unutarnjoj strani stakla ispod prsta, u prostoru kugle
+  const b = canvas.getBoundingClientRect(), c = globe.getWorldPosition(new THREE.Vector3()), o3 = camera.position.clone();
+  const d = new THREE.Vector3((o.x - b.left) / b.width * 2 - 1, 1 - (o.y - b.top) / b.height * 2, 0.5).unproject(camera).sub(o3).normalize(), m = o3.clone().sub(c), k = m.dot(d), q = k * k - m.lengthSq() + R * R;
+  if (first && q < 0) return false;                  // prst nije na kugli
+  play.p = world.worldToLocal(o3.addScaledVector(d, Math.max(0, -k - Math.sqrt(Math.max(0, q))))); const L = play.p.length(); if (L > RIM * 0.86) play.p.multiplyScalar(RIM * 0.86 / L);
+  return true;
+}
+function playForce(F, k, ix, dtt) {                  // sila na jednu kockicu koja leti
+  if (F.sh) { const w = 0.6 + 0.8 * ((k * 0.618034) % 1), j = F.e * dtt * 7; dvel[ix] += F.v.x * w + (Math.random() - 0.5) * j; dvel[ix + 1] += F.v.y * w + (Math.random() - 0.5) * j; dvel[ix + 2] += F.v.z * w + (Math.random() - 0.5) * j; }
+  if (F.wk) {                                        // vrtlog: svaka na svojoj visini i udaljenosti, sve u smjeru u kojem se okreće pod
+    const h = (k * 0.618034) % 1, g = (k * 0.754878) % 1, yT = (k & 1 ? -1 : 1) * (0.12 + 0.85 * h * RIM), rT = (0.45 + 0.5 * g) * Math.sqrt(RIM * RIM - yT * yT), x = dpos[ix], z = dpos[ix + 2], rr = Math.hypot(x, z) || 1e-3;
+    const om = 1.9 * F.wk * (1.3 - 0.5 * rr / R), vr = (rT - rr) * 1.6 - om * om * rr * 0.1, w = Math.min(1, dtt * 4) * F.wk;
+    dvel[ix] += (-z * om + x / rr * vr - dvel[ix]) * w; dvel[ix + 1] += ((yT - dpos[ix + 1]) * 1.6 - dvel[ix + 1]) * w; dvel[ix + 2] += (x * om + z / rr * vr - dvel[ix + 2]) * w;
+  } else if (F.zg) {                                 // bez gravitacije: polako se raziđu po kugli i lebde; guranje ih pomiče jer je sila vrlo blaga
+    const h = (k * 0.618034) % 1, ph = h * 40, yT = (k & 1 ? -1 : 1) * (0.08 + 0.8 * ((k * 0.569840) % 1) * RIM), w = Math.min(1, dtt * 0.9), t = F.now;
+    dvel[ix] += Math.sin(t * 0.31 + ph) * 0.16 * dtt; dvel[ix + 2] += Math.cos(t * 0.27 + ph * 1.7) * 0.16 * dtt;
+    dvel[ix + 1] += (Math.max(-0.28, Math.min(0.28, (yT - dpos[ix + 1]) * 0.5)) + Math.sin(t * 0.23 + ph * 2.3) * 0.03 - dvel[ix + 1]) * w;
+  }
+  if (!F.mag && !F.rel) return;
+  const h1 = (k * 0.618034) % 1, h2 = (k * 0.754878) % 1, h3 = (k * 0.569840) % 1, rb = 0.1 + 0.3 * Math.cbrt(h3), a = h1 * 6.2832, z = h2 * 2 - 1, c = Math.sqrt(1 - z * z);   // svaka ima svoje mjesto u grudi oko prsta
+  const x = F.m.x + rb * c * Math.cos(a) - dpos[ix], y = F.m.y + rb * z - dpos[ix + 1], q = F.m.z + rb * c * Math.sin(a) - dpos[ix + 2], d = Math.hypot(x, y, q) || 1e-3;
+  if (F.rel) { if (d < 0.7) { dvel[ix] = c * Math.cos(a) * (0.8 + h3) + dvel[ix] * 0.2; dvel[ix + 1] = z * (0.8 + h3) + dvel[ix + 1] * 0.2; dvel[ix + 2] = c * Math.sin(a) * (0.8 + h3) + dvel[ix + 2] * 0.2; } return; }   // puštanje: rasprše se
+  if (d > F.rg) return;
+  const sp = Math.min(2.6, d * 4) / d, w = Math.min(1, dtt * 5 * (1 - 0.6 * d / F.rg));
+  dvel[ix] += (x * sp - dvel[ix]) * w; dvel[ix + 1] += (y * sp - dvel[ix + 1]) * w; dvel[ix + 2] += (q * sp - dvel[ix + 2]) * w;
+}
 function tapGlobe() {                                // kucanje: jedan val; 30% pahulja i kocaka iz poda se podigne, svaka prema svojem polu
   if (finale) return;                                // kugla je već pukla: nema više zvuka stakla ni valova
   sfx.tap();
@@ -4878,11 +4962,11 @@ sndBtn.id = 'snd'; sndBtn.setAttribute('aria-label', 'Zvuk');
 sndBtn.style.cssText = 'position:fixed;top:10px;left:12px;z-index:6;width:44px;height:44px;border-radius:12px;border:1px solid #4a5260;background:rgba(29,33,41,.82);color:#e8e8e8;font-size:20px;cursor:pointer;padding:0';
 const sndIcon = () => { sndBtn.textContent = muted ? '🔇' : '🔊'; };
 sndIcon();
-sndBtn.addEventListener('click', () => { muted = !muted; sndIcon(); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, actx.currentTime, 0.05); });
+sndBtn.addEventListener('click', () => { muted = !muted; sndIcon(); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, actx.currentTime, 0.05); btnMsg(sndBtn, muted ? 'Zvuk je isključen' : 'Zvuk je uključen'); });
 document.body.appendChild(sndBtn);
 // ---------- pet načina okretanja (skrivena tipka ih redom mijenja) ----------
 // 1 s osi: kamera kruži oko kugle (OrbitControls); 2 bez osi: prst okreće samu kuglu; 3 kombinacija: slobodno, pa se sama uspravi; 4 brod: more je uvijek vodoravno, a zgrada pluta; 5 slobodni brod: prst slobodan i preko pola, a voda ga vrati u ravninu
-const MODE_NAMES = ['', 'S osi', 'Bez osi', 'Kombinacija', 'Brod', 'Slobodni brod'];
+const MODE_NAMES = ['', 'S osi', 'Slobodno', 'Kombinacija', 'Brod (vođeni)', 'Brod'];   // skrivena tipka prebacuje samo između 5 (Brod) i 2 (Slobodno); 1 služi dok se ruši ŠPUD
 let modeManual = false;                             // način je ručno izabran skrivenom tipkom: tada se ne mijenja sam
 let sunTo = 0, sunYaw = 0; const AZ0 = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 let rotMode = 1, poleMode = false;                  // poleMode = način 1
@@ -4912,12 +4996,31 @@ function setRotMode(m) {
   }
 }
 let modeMsg = null, modeMsgT = 0;
-function showModeName() {                           // ime načina kratko piše pokraj gumba
-  if (!modeMsg) { modeMsg = document.createElement('div'); modeMsg.id = 'modeMsg'; modeMsg.style.cssText = 'position:fixed;top:68px;left:66px;z-index:6;color:#e8ecf2;background:rgba(29,33,41,.82);border-radius:10px;padding:7px 12px;font:600 15px system-ui,sans-serif;pointer-events:none;transition:opacity .4s'; document.body.appendChild(modeMsg); }
-  modeMsg.textContent = rotMode + ' · ' + MODE_NAMES[rotMode]; modeMsg.style.opacity = '1'; clearTimeout(modeMsgT); modeMsgT = setTimeout(() => { modeMsg.style.opacity = '0'; }, 1800);
+function btnMsg(b, text) {                           // kratak opis uz pritisnutu tipku: pokraj nje, a kod sata ispod njega; nestane za 3 s
+  if (!modeMsg) { modeMsg = document.createElement('div'); modeMsg.id = 'modeMsg'; modeMsg.setAttribute('role', 'status'); modeMsg.style.cssText = 'position:fixed;z-index:7;max-width:200px;width:max-content;color:#e8ecf2;background:rgba(29,33,41,.94);border:1px solid #4a5260;border-radius:10px;padding:7px 12px;font:500 15px/1.3 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s'; document.body.appendChild(modeMsg); }
+  const q = b.getBoundingClientRect(), m = modeMsg.style, W = innerWidth, c = q.left + q.width / 2; modeMsg.textContent = text;
+  m.left = m.right = 'auto'; m.transform = 'translateY(-50%)'; m.textAlign = 'left'; m.top = q.top + q.height / 2 + 'px';
+  if (b === satEl) { m.left = c + 'px'; m.top = q.bottom + 8 + 'px'; m.transform = 'translateX(-50%)'; m.textAlign = 'center'; } else if (c < W / 2) m.left = q.right + 10 + 'px'; else m.right = W - q.left + 10 + 'px';
+  m.opacity = '1'; clearTimeout(modeMsgT); modeMsgT = setTimeout(() => { m.opacity = '0'; }, 3000);
 }
-rotBtn.addEventListener('click', () => { modeManual = true; setRotMode(rotMode % 5 + 1); rotIcon(); showModeName(); });
+rotBtn.addEventListener('click', () => { modeManual = true; setRotMode(rotMode === 5 ? 2 : 5); rotIcon(); btnMsg(rotBtn, rotMode === 5 ? 'Brod: kugla se sama izravna' : 'Slobodno: kugla ostane kako je pustiš'); });
 document.body.appendChild(rotBtn); rotIcon();
+const ICON_MAG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5V13a7.5 7.5 0 0 0 15 0V3.5h-5V13a2.5 2.5 0 0 1-5 0V3.5z"/><path d="M4.5 7.5h5v-4h-5zM14.5 7.5h5v-4h-5z" fill="currentColor"/></svg>';
+const ICON_SHAKE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="16" rx="1.8"/><path d="M11 17.3h2"/><path d="M5 8.5l-1.6 2.3L5 13.2l-1.6 2.3"/><path d="M19 8.5l1.6 2.3-1.6 2.4 1.6 2.3"/></svg>';
+const ICON_WHIRL = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 4.5h17"/><path d="M5.5 8.5h14"/><path d="M8.5 12.5h9"/><path d="M9.5 16.5h5.5"/><path d="M12 20.5h2"/></svg>';
+const ICON_ZERO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="6" height="6" rx=".8" transform="rotate(-14 7 11)"/><rect x="13" y="3.5" width="6" height="6" rx=".8" transform="rotate(16 16 6.5)"/><path d="M4 20.5h16"/><path d="M7.5 17.8v-1.3M12 17.8v-3.6M16.5 17.8v-4.6"/></svg>';
+const playBtn = (id, top, icon, label) => { const b = document.createElement('button'); b.id = id; b.style.cssText = sndBtn.style.cssText; Object.assign(b.style, { top: top + 'px', left: 'auto', right: '12px', display: 'none', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }); b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label); document.body.appendChild(b); return b; };   // igra je desno, postavke lijevo
+const btnOn = (b, on) => { b.setAttribute('aria-pressed', on); b.style.background = on ? '#e8e8e8' : 'rgba(29,33,41,.82)'; b.style.color = on ? '#1d2129' : '#e8e8e8'; };
+const shkBtn = playBtn('tresi', 10, ICON_SHAKE, 'Protresi kuglu'), magBtn = playBtn('magnet', 62, ICON_MAG, 'Magnet'), whBtn = playBtn('vrtlog', 114, ICON_WHIRL, 'Vrtlog'), zgBtn = playBtn('bezg', 166, ICON_ZERO, 'Bez gravitacije');
+const playBtns = [shkBtn, magBtn, whBtn, zgBtn];
+whBtn.addEventListener('click', () => { const n = performance.now() / 1000; if (n > play.we) sfx.whoosh(0, 4.5); play.we = n + 4.5; btnMsg(whBtn, 'Zavrti kockice'); });
+zgBtn.addEventListener('click', () => { play.zg = !play.zg; btnOn(zgBtn, play.zg); btnMsg(zgBtn, play.zg ? 'Kockice lebde' : 'Kockice padaju'); });
+shkBtn.addEventListener('click', () => btnMsg(shkBtn, matchMedia('(pointer: coarse)').matches ? 'Protresi kuglu. Možeš i mobitelom' : 'Protresi kuglu'));
+shkBtn.addEventListener('pointerdown', e => { play.btn = true; play.bt = performance.now() / 1000 + 0.45; try { shkBtn.setPointerCapture(e.pointerId); } catch (x) { /* ništa */ } });   // dodir protrese, držanje trese dalje
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) shkBtn.addEventListener(n, () => { play.btn = false; });
+shkBtn.addEventListener('contextmenu', e => e.preventDefault());
+shkBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') play.bt = performance.now() / 1000 + 0.45; });
+magBtn.addEventListener('click', () => { play.magOn = !play.magOn; btnOn(magBtn, play.magOn); btnMsg(magBtn, play.magOn ? 'Kockice idu za prstom' : 'Magnet je isključen'); });
 rotBtn.style.display = 'none'; sndBtn.style.display = 'none';   // gumbi za os i zvuk su sakriveni; zvuk je uvijek uključen
 // ---------- sat prema ponoći: svaki udarac po staklu pomakne kazaljku; na zadnji udarac je ponoć i kugla pukne ----------
 const SAT_STEPS = 5 + 22;                          // 5 pritisaka na početku + 22 udarca po staklu
@@ -4947,21 +5050,30 @@ function satPlace(dt) {                              // sat je u sredini iznad k
     to = [(p.x + 1) / 2 * W - z / 2, Math.max(10, ((1 - p.y) / 2 * H - r) * 0.43 - z / 2), z]; to[0] = Math.max(10, Math.min(W - z - 10, to[0]));
     const bw = Math.min(W / 2, 112);                 // tipka ispod kugle: zrcalno prema satu
     to.push(Math.max(bw, Math.min(W - bw, (p.x + 1) / 2 * W)), Math.max(14, (H - (1 - p.y) / 2 * H - r) * 0.56 - 25));
+    const sb = to[1] + z, gt = (1 - p.y) / 2 * H - r; to.push(Math.max(sb + 24, (sb + gt) / 2));   // uputa 'Kucni po staklu': na pola puta između sata i kugle; kad nema mjesta, odmah ispod sata
   }
   if (!satP || !satOn) satP = to; else { const a = 1 - Math.exp(-dt * 9); satP = satP.map((v, i) => v + (to[i] - v) * a); }
   satEl.style.left = satP[0].toFixed(1) + 'px'; satEl.style.top = satP[1].toFixed(1) + 'px'; satEl.style.width = satEl.style.height = satP[2].toFixed(1) + 'px';
-  document.body.style.setProperty('--fx', satP[3].toFixed(1) + 'px'); document.body.style.setProperty('--fb', satP[4].toFixed(1) + 'px');
+  document.body.style.setProperty('--fx', satP[3].toFixed(1) + 'px'); document.body.style.setProperty('--fb', satP[4].toFixed(1) + 'px'); document.body.style.setProperty('--ht', satP[5].toFixed(1) + 'px');
 }
 let satOn = false;                                  // sat se pojavi tek kad su paviljon i kajzerica izgrađeni
 function satTick(dt) {
-  if (!finale) satPlace(dt);
+  document.body.classList.toggle('opcije', optsOn());
+  if (!finale) { satPlace(dt); const pd = playOK() ? 'flex' : 'none'; if (shkBtn.style.display !== pd) playBtns.forEach(b => { b.style.display = pd; }); const pe = satOn && optsOn() ? 'auto' : 'none'; if (satEl.style.pointerEvents !== pe) { satEl.style.pointerEvents = pe; satEl.style.cursor = 'pointer'; } }
   if (!satOn && pavShown && !pavGrowT0) { satOn = true; satEl.style.opacity = '1'; }
   if (Math.abs(satShown - satTarget) < 0.05) { satShown = satTarget; } else satShown += (satTarget - satShown) * Math.min(1, dt * 7);
   satDraw(satShown);
 }
+const SAT_BACK = -40;                               // 40 udaraca prije početka: 23:00
+satEl.addEventListener('click', () => {              // skriveni način: dodir na sat vrati vrijeme na 23:00 i staklo zacijeli
+  if (!satOn || finale || !optsOn()) return;
+  tapCount = SAT_BACK; satStep(); btnMsg(satEl, 'Vrijeme se vraća na 23:00');
+  if (!crackGone) { crackGone = true; crackHeal = performance.now(); }
+  if (!hintGone) { hintGone = true; if (hintEl) { const a = hintEl; a.style.opacity = '0'; setTimeout(() => a.remove(), 1800); } } hintEl = null;
+});
 function satStep(n0) {                               // korak n (pritisci + udarci): kazaljka krene prema novom vremenu, otkucaj, zadnjih 5 crveni
   const n = pressCount + tapCount;
-  satTarget = SAT_SEC[Math.min(n, SAT_SEC.length - 1)];
+  satTarget = n < 0 ? SAT_SEC[0] - n * 60 : SAT_SEC[Math.min(n, SAT_SEC.length - 1)];
   const left = SAT_STEPS - n, hot = Math.max(0, Math.min(1, (6 - left) / 5));
   satRim.setAttribute('stroke', hot > 0 ? 'rgb(' + Math.round(138 + 88 * hot) + ',' + Math.round(147 - 72 * hot) + ',' + Math.round(163 - 89 * hot) + ')' : '#8a93a3');
   satRim.setAttribute('fill', hot > 0 ? 'rgba(' + Math.round(29 + 60 * hot) + ',' + Math.round(33 - 10 * hot) + ',' + Math.round(41 - 15 * hot) + ',.85)' : 'rgba(29,33,41,.82)');
@@ -5314,6 +5426,7 @@ function stepDebris(dt) {
   if (omMag > 2) lastShake = now;                   // brzo zavrtanje podigne i snijeg s krova
   if (pavShown && !pavGrowT0 && !roofMap && pavPos.length) { buildRoofMap(); dsettle = new Uint8Array(debrisCount); dsettleT = new Float32Array(debrisCount); }   // krovovi postoje tek kad je paviljon izgrađen
   finaleTick(now);
+  const PF = playTick(now, dt);
   const calm = Math.exp(-(now - lastStir) / 4), idle = 1 - Math.exp(-(now - lastStir) / 2);   // calm: vrtlog se smiruje (~4 s); idle: kad se ništa ne dira, pahulje se šire po disku
   if (wPrev) { const dtw = Math.max(1e-3, now - wPrevT); wOm = [0, 1, 2].map(i => (world.rotation[['x', 'y', 'z'][i]] - wPrev[i]) / dtw); }   // brzina zakretanja kugle
   wPrev = [world.rotation.x, world.rotation.y, world.rotation.z]; wPrevT = now;
@@ -5321,6 +5434,11 @@ function stepDebris(dt) {
   if (blast && now > pavSwirlAt && !blast.paired) { blast.paired = true; pairFloor(); }
   const whA = blast ? whirl(now - blast.t0) : 0, whS = whirl(WH_TS), flA = floorA(now);
   const bw = blast && now <= pavSwirlAt ? 1 - Math.pow(1 - Math.min(1, (now - blast.t0) / 2.6), 3) : 1;
+  if (PF && !PF.rel) for (let k = 0; k < debrisCount; k++) {   // tresenje i magnet dižu kockice iz poda, najviše oko 60%
+    if (dmode[k] !== 5 || ((k * 0.381966) % 1) >= (PF.wu ? 0.8 : 0.6)) continue;
+    const ix = k * 3, near = PF.mag ? Math.hypot(dpos[ix] - PF.m.x, dpos[ix + 1] - PF.m.y, dpos[ix + 2] - PF.m.z) : 9;
+    if (Math.random() < (PF.sh ? PF.e * dt * 2.5 : 0) + (near < PF.rg ? dt * 1.6 : 0) + (PF.wu ? dt * 1.8 : PF.zg ? dt * 0.5 : 0)) playLift(k, PF.sh ? 0.5 + PF.e : PF.zg && !PF.wu ? 0.12 : 0.3);
+  }
   for (let k = 0; k < debrisCount; k++) {
     if (dstart[k] > now) continue;                  // još nije krenula
     if (!dgone[k]) { dgone[k] = 1; removeModel(debrisCells[k]); }   // tek sada nestaje iz zida
@@ -5338,7 +5456,7 @@ function stepDebris(dt) {
       const light = isLight && !fastLight, sw = (light ? 0.12 * (0.4 + calm * (1.1 + 3.5 * ((k * 0.7548777) % 1))) : 0.12) * Math.max(nearF, calm);   // jako lebdenje samo nakon uzburkavanja, pa se smiri   // bijele i plave lebde: jače njihanje i kruženje
       const yk = dpos[ix + 1], toward = Math.abs(yk) > 0.02 ? -Math.sign(yk) : -yk / 0.02;   // dvosmjerna teža: gornja polovica pada dolje, donja gore, prema podu u sredini
       dvel[ix]     += (Math.sin(now * (light ? 0.5 : 0.9) + phs) * sw - DRAG * dvel[ix]) * dtt;
-      const dy = yk - PLANE, vc = light ? 0.04 * sf : 0.42 * sf, cr = dcross ? dcross[k] : 0;
+      const dy = yk - PLANE, vc = PF && PF.zg ? 0 : light ? 0.04 * sf : 0.42 * sf, cr = dcross ? dcross[k] : 0;
       if (cr && dy * cr > 0.15) dcross[k] = 0;        // prešla je na drugu stranu: dalje normalno   // brzina padanja po boji: obojene do ~0,42 (×faktor), lebdeće bijele i plave ~0,04 (×faktor)
       const vdes = -Math.sign(dy) * Math.min(vc, Math.abs(dy) * 2);   // prema glavnom disku s obje strane; usporava tek pri samom disku
       if (cr) dvel[ix + 1] += ((cr * Math.max(vc * 3, 0.03) - dvel[ix + 1]) * DRAG) * dtt;   // prelazi kroz disk ujednačeno, sporo kao što inače pada
@@ -5354,6 +5472,7 @@ function stepDebris(dt) {
         const rx = dpos[ix], ry = dpos[ix + 1], rz = dpos[ix + 2], f = INERT * dtt;
         dvel[ix] -= (omTot[1] * rz - omTot[2] * ry) * f; dvel[ix + 1] -= (omTot[2] * rx - omTot[0] * rz) * f; dvel[ix + 2] -= (omTot[0] * ry - omTot[1] * rx) * f;
       }
+      if (PF) playForce(PF, k, ix, dtt);
       if (dsettle && dsettle[k] && dsettleT[k] >= lastShake) { p.set(dpos[ix], dpos[ix + 1], dpos[ix + 2]); dvel[ix] = 0; dvel[ix + 1] = 0; dvel[ix + 2] = 0; }   // leži na krovu dok se kugla ne uzburka
       else {
       if (dsettle) dsettle[k] = 0;
@@ -5375,7 +5494,7 @@ function stepDebris(dt) {
       }
       if (!(dsettle && dsettle[k])) {               // pahulja koja dovoljno dugo leži na disku bez pomaka zalijepi se za pod
         if (!dstill || dstill.length !== debrisCount) dstill = new Float32Array(debrisCount);
-        const onDisk = Math.abs(dpos[ix + 1] - PLANE) < 0.05 && !(dcross && dcross[k]), slow = Math.hypot(dvel[ix], dvel[ix + 1], dvel[ix + 2]) < STILL_V;
+        const onDisk = Math.abs(dpos[ix + 1] - PLANE) < 0.05 && !PF && !(dcross && dcross[k]), slow = Math.hypot(dvel[ix], dvel[ix + 1], dvel[ix + 2]) < STILL_V;
         dstill[k] = onDisk && slow ? dstill[k] + dt : 0;   // stvarno vrijeme, i na sporijem mobitelu
         if (dstill[k] > STILL_T) {                  // postaje dio poda: ostaje gdje je, ne reagira na okretanje, dok je kucanje opet ne podigne
           const s = U * 0.98, up = dpos[ix + 1] >= PLANE;
@@ -5546,6 +5665,7 @@ canvas.addEventListener('pointerup', e => {
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, multi = down.multi;
   if (tapPtrs.size) return;                    // još je neki prst na ekranu: čekamo da se svi dignu
   down = null;
+  if (play.magOn && playOK()) return;            // uz magnet dodir nije kucanje, pa se sat ne pomiče
   if (moved > 8 || dt > 400 || multi) return;  // povlačenje, zoom, dugi pritisak ili dva prsta: nema udarca
   if (pressCount >= PRESSES && debrisIM && pavShown && !pavGrowT0 && performance.now() / 1000 > pavSwirlAt + 2.5) tapGlobe();   // jedan kratak dodir = udarac po staklu, tek kad su paviljon i kajzerica izgrađeni i pod složen
 });
@@ -5598,7 +5718,7 @@ const overlay = document.getElementById('overlay');
     if (sigN < 10 || finale) return;
     sigN = 0;
     const show = sndBtn.style.display === 'none';
-    sndBtn.style.display = show ? '' : 'none'; rotBtn.style.display = show ? 'flex' : 'none';
+    sndBtn.style.display = show ? '' : 'none'; rotBtn.style.display = show ? 'flex' : 'none'; if (show) playInit();
   }));
   new MutationObserver(() => { if (!overlay.classList.contains('open')) sigWait(); }).observe(overlay, { attributes: true, attributeFilter: ['class'] });   // nakon zatvaranja prozorčića odbrojavanje kreće iznova
 }
@@ -5649,12 +5769,14 @@ const twistAngle = () => { const [a, b] = [...ptrs.values()]; return Math.atan2(
 function turnWorld(axis, ang) { if (ang) world.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, ang)).normalize(); }
 canvas.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 1) { dragLast = { x: e.clientX, y: e.clientY, t: performance.now() }; spinVel.set(0, 0, 0); }
+  if (ptrs.size === 1) { dragLast = { x: e.clientX, y: e.clientY, t: performance.now() }; spinVel.set(0, 0, 0); play.hold = { x: e.clientX, y: e.clientY, t: performance.now(), no: false }; } else if (play.hold) play.hold.no = true;
   if (ptrs.size === 2 && !poleMode) { twistLast = rotMode === 4 ? null : twistAngle(); dragLast = null; }   // dva prsta: zakretanje i zumiranje, bez pomicanja
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.get(e.pointerId).x = e.clientX; ptrs.get(e.pointerId).y = e.clientY;
+  if (ptrs.size === 1 && (play.mag || (play.magOn && playOK() && play.hold && !play.hold.no))) { dragLast = { x: e.clientX, y: e.clientY, t: performance.now() }; return; }   // magnet: prst vodi kockice, kugla miruje
+  if (play.hold && Math.hypot(e.clientX - play.hold.x, e.clientY - play.hold.y) > 8) play.hold.no = true;
   if (!controls.enabled || poleMode || flipQ) return;        // uvod: kugla se ne dira; s polovima okreće se kamera (OrbitControls)
   const now = performance.now();
   if (ptrs.size === 1 && dragLast && !(e.buttons & 2)) {
@@ -5686,7 +5808,7 @@ const endPtr = e => {
   if (ptrs.size === 0) { if (dragLast && performance.now() - dragLast.t > 80) spinVel.set(0, 0, 0); dragLast = null; }   // prst je stao prije puštanja: nema vrtnje
   else if (ptrs.size === 1) { const [q] = [...ptrs.values()]; dragLast = { x: q.x, y: q.y, t: performance.now() }; spinVel.set(0, 0, 0); }
 };
-canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr); canvas.addEventListener('contextmenu', e => e.preventDefault());
 const flipBtn = document.getElementById('flip');
 let flipQ = null, flipSide = 1;                                  // okret za 180° oko osi prema gledatelju: pročelje ostaje okrenuto prema vama
 function startFlip() {                              // os okreta je okomita na os kugle i što bliža pogledu, pa je druga zgrada nakon okreta u istom položaju prema gledatelju
@@ -5799,7 +5921,9 @@ let last = performance.now(), time = 0;
   }
   if (crackMesh.visible) {                          // pukotina raste za oko 0,6 s
     const kc = Math.min(1, (now - crackT0) / 600);
-    const cnt = Math.floor((crackFrom + (crackVerts - crackFrom) * kc) / 3) * 3;
+    const kh = crackHeal ? Math.min(1, (now - crackHeal) / 900) : 0;   // povlačenje istim putem kojim je rasla
+    const cnt = Math.floor((crackFrom + (crackVerts - crackFrom) * kc) * (1 - kh) / 3) * 3;
+    if (kh >= 1) { crackHeal = 0; crackMesh.visible = crackLight.visible = false; }
     crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
   }
   spinTick(dt); satTick(dt); flipTick(now);
