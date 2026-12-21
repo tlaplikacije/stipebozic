@@ -141,7 +141,7 @@ body.smiri canvas, body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Blagdanska čestitka</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.25</p>
+  <p>Verzija 4.26</p>
   <p class="nl"><span>© 2026 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <div id="oapp"><button type="button" id="oGlava" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>O aplikaciji</button>
@@ -3923,7 +3923,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.25';
+const APP_VER = '4.26';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -4019,35 +4019,51 @@ glass.add(new THREE.Mesh(new THREE.SphereGeometry(RI, 96, 72), rubMat('0.16, 0.2
 
 // pukotina na staklu: prava pukotina = uska tamna pukotina u staklu, s tankim svijetlim rubom koji hvata svjetlo
 const crackPaths = [];
-function crackPath(t, p, a, n, w0) {                // nazubljena šetnja po sferi; w = širina pukotine, tanji prema kraju
-  const path = [{ t, p, a, w: w0 }];
+function crackPath(t, p, a, n, w0) {                // nazubljena šetnja po sferi; w = širina pukotine: valovito varira, šira na lomovima, tanja prema kraju
+  const path = [{ t, p, a, w: w0 * 0.8 }], f1 = Math.random() * 6.28, f2 = Math.random() * 6.28;
   for (let i = 0; i < n; i++) {
-    a += (Math.random() - 0.5) * 0.18 + (Math.random() < 0.12 ? (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.45) : 0);   // staklo puca u skoro ravnim potezima s naglim lomovima
+    const lom = Math.random() < 0.12;
+    a += (Math.random() - 0.5) * 0.18 + (lom ? (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.45) : 0);   // staklo puca u skoro ravnim potezima s naglim lomovima
     t = Math.min(Math.PI - 0.05, Math.max(0.05, t + Math.cos(a) * 0.04));
     p += Math.sin(a) * 0.04 / Math.max(0.25, Math.sin(t));
-    path.push({ t, p, a, w: w0 * (1 - 0.6 * (i + 1) / n) });
+    const val = 0.5 + 0.5 * Math.sin(i * 0.37 + f1) * Math.sin(i * 0.11 + f2);   // 0..1 duž pukotine: negdje skoro dlaka, negdje šira
+    path.push({ t, p, a, lom, w: w0 * (1 - 0.6 * (i + 1) / n) * (0.18 + 0.82 * val) * (lom ? 1.7 : 1) });
   }
   return path;
 }
-function crackRibbon(rs, widthScale) {               // v4.21: pukotina kroz debljinu stakla; po odsječku 12 točaka u obje geometrije (rastu zajedno)
-  const verts = [], glow = rs < 1.003;              // tamna: crta na vanjskoj i na unutarnjoj stijenci; svijetla: odsjaj uz crtu i ploha loma između stijenki
+const CD = 0.012;                                   // dubina pukotine (dio polumjera): unutarnja crta je na manjoj sferi
+const CRK_L = 27, CRK_G = 6;                        // točaka po odsječku: crte (vanjska 12, unutarnja 12, odlomak 3) i ploha loma (6)
+function crackRibbon(rs) {                          // v4.26: rs > 1.002 → crte s bojama po točkama; inače → ploha loma između vanjske i unutarnje crte
+  const crte = rs > 1.002, verts = [], cols = [];
   const sph = (q, r) => new THREE.Vector3(r * Math.sin(q.t) * Math.cos(q.p), r * Math.cos(q.t), r * Math.sin(q.t) * Math.sin(q.p));
-  const quad = (a, b, c, d) => verts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, b.x, b.y, b.z, d.x, d.y, d.z);
+  const tri = (A, B, C, ca, cb, cc) => { verts.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z); cols.push(ca, ca, ca, cb, cb, cb, cc, cc, cc); };
+  const RO = R * 1.0008, RIc = R * (1 - CD);
   for (const path of crackPaths) {
-    const band = r => { const P = path.map(q => sph(q, r)), L = [], Rr = [];
-      for (let i = 0; i < P.length; i++) {
-        const T = new THREE.Vector3().subVectors(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
-        const S = new THREE.Vector3().crossVectors(P[i].clone().normalize(), T).normalize().multiplyScalar(path[i].w * widthScale / 2);
-        L.push(P[i].clone().add(S)); Rr.push(P[i].clone().sub(S));
-      } return [L, Rr, P]; };
-    const [Lo, Ro_] = band(R * rs), [Li, Ri] = band(RI * (glow ? 1.002 : 0.997)), Po = path.map(q => sph(q, R * 1.0005)), Pi = path.map(q => sph(q, RI * 0.999));
-    for (let i = 0; i < path.length - 1; i++) {
-      quad(Lo[i], Lo[i + 1], Ro_[i], Ro_[i + 1]);
-      if (glow) quad(Po[i], Po[i + 1], Pi[i], Pi[i + 1]); else quad(Li[i], Li[i + 1], Ri[i], Ri[i + 1]);
+    const n = path.length, Po = path.map(q => sph(q, RO)), Pi = path.map(q => sph(q, RIc)), So = [], Si = [], Tg = [];
+    for (let i = 0; i < n; i++) {
+      const T = new THREE.Vector3().subVectors(Po[Math.min(n - 1, i + 1)], Po[Math.max(0, i - 1)]).normalize(), S = new THREE.Vector3().crossVectors(Po[i].clone().normalize(), T).normalize();
+      Tg.push(T); So.push(S.clone().multiplyScalar(path[i].w / 2)); Si.push(S.clone().multiplyScalar(path[i].w * 0.6 * (1 - CD) / 2));
+    }
+    for (let i = 0; i < n - 1; i++) {
+      if (crte) {
+        for (const [P, Sx] of [[Po, So], [Pi, Si]]) {   // traka: rubovi svijetli (srebro), sredina tamnija; 4 trokuta
+          const L0 = P[i].clone().add(Sx[i]), L1 = P[i + 1].clone().add(Sx[i + 1]), R0 = P[i].clone().sub(Sx[i]), R1 = P[i + 1].clone().sub(Sx[i + 1]);
+          tri(L0, L1, P[i], 0.95, 0.95, 0.32); tri(P[i], L1, P[i + 1], 0.32, 0.95, 0.32);
+          tri(P[i], P[i + 1], R0, 0.32, 0.32, 0.95); tri(R0, P[i + 1], R1, 0.95, 0.32, 0.95);
+        }
+        if (path[i + 1].lom && n > 6) {               // odlomak: sitan trokutić stakla otkine se uz lom
+          const sd = (i % 2 ? 1 : -1), base = Po[i + 1], w = Math.max(path[i + 1].w, 0.006) * 1.6;
+          const A = base.clone().addScaledVector(So[i + 1].clone().normalize(), sd * w * 0.3), B = A.clone().addScaledVector(Tg[i + 1], w * 1.4), C = A.clone().addScaledVector(So[i + 1].clone().normalize(), sd * w * 1.1).addScaledVector(Tg[i + 1], w * 0.5);
+          tri(A, B, C, 0.9, 0.75, 0.85);
+        } else tri(Po[i], Po[i], Po[i], 0, 0, 0);
+      } else {
+        tri(Po[i], Po[i + 1], Pi[i], 1, 1, 1); tri(Pi[i], Po[i + 1], Pi[i + 1], 1, 1, 1);
+      }
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  if (crte) geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); else geo.computeVertexNormals();
   return geo;
 }
 function crackNew() {                               // nova prva pukotina (i nakon vraćanja sata, kad je staklo opet cijelo)
@@ -4061,11 +4077,11 @@ function crackNew() {                               // nova prva pukotina (i nak
   }
 }
 crackNew();
-let crackGeo = crackRibbon(1.004, 1.0), crackGlowGeo = crackRibbon(1.001, 1.5);
+let crackGeo = crackRibbon(1.004), crackGlowGeo = crackRibbon(1.001);
 let crackVerts = crackGeo.attributes.position.count, crackFrom = 0;   // crackFrom: dio pukotine koji je već vidljiv prije produljenja
 
-const crackMesh = new THREE.Mesh(crackGeo, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35, side: THREE.DoubleSide }));
-const crackLight = new THREE.Mesh(crackGlowGeo, new THREE.MeshStandardMaterial({ color: 0xe8f0f4, emissive: 0x9fb4bf, emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+const crackMesh = new THREE.Mesh(crackGeo, new THREE.MeshStandardMaterial({ color: 0xe6eef3, vertexColors: true, roughness: 0.25, metalness: 0.2, emissive: 0x2a3138, side: THREE.DoubleSide }));   // dvije iste srebrnaste crte s tamnijom sredinom
+const crackLight = new THREE.Mesh(crackGlowGeo, new THREE.MeshStandardMaterial({ color: 0xb9c6cf, roughness: 0.12, metalness: 0.65, emissive: 0x1c232a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));   // ploha loma: siva, bljesne kad gleda prema svjetlu
 crackMesh.visible = false; crackLight.visible = false; crackGeo.setDrawRange(0, 0); crackGlowGeo.setDrawRange(0, 0);
 staklo.add(crackMesh); staklo.add(crackLight);
 let crackT0 = 0, crackHeal = 0, crackGone = false;   // crackHeal: pukotina se upravo povlači; crackGone: staklo je cijelo
@@ -4737,7 +4753,7 @@ function extendCrack() {                             // pukotina se produlji s o
   sfx.crack(false);
   if (crackGone) {                                   // staklo je zacijelilo: pukne iznova, na drugom mjestu
     crackGone = false; crackHeal = 0; crackTip = crackTipB = null; crackNew(); crackGeo.dispose(); crackGlowGeo.dispose();
-    crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5); crackVerts = crackGeo.attributes.position.count; crackFrom = 0;
+    crackGeo = crackRibbon(1.004); crackGlowGeo = crackRibbon(1.001); crackVerts = crackGeo.attributes.position.count; crackFrom = 0;
     crackMesh.geometry = crackGeo; crackLight.geometry = crackGlowGeo; crackMesh.visible = crackLight.visible = true; crackT0 = performance.now(); return;
   }
   const m0 = crackPaths[0][0];
@@ -4748,7 +4764,7 @@ function extendCrack() {                             // pukotina se produlji s o
   for (const tip of [crackTip, crackTipB]) { const k = 8 + Math.floor(Math.random() * 20), side = Math.random() < 0.5 ? -1 : 1; crackPaths.push(crackPath(tip[k].t, tip[k].p, tip[k].a + side * (0.45 + Math.random() * 0.5), 5 + Math.floor(Math.random() * 9), 0.009)); }
   crackFrom = crackVerts;
   crackGeo.dispose(); crackGlowGeo.dispose();
-  crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5);
+  crackGeo = crackRibbon(1.004); crackGlowGeo = crackRibbon(1.001);
   crackVerts = crackGeo.attributes.position.count;
   crackMesh.geometry = crackGeo; crackLight.geometry = crackGlowGeo;
   crackT0 = performance.now();
@@ -6438,7 +6454,7 @@ function tick() {
     const kh = crackHeal ? Math.min(1, (now - crackHeal) / 900) : 0;   // povlačenje istim putem kojim je rasla
     const cnt = Math.floor((crackFrom + (crackVerts - crackFrom) * kc) * (1 - kh) / 3) * 3;
     if (kh >= 1) { crackHeal = 0; crackMesh.visible = crackLight.visible = false; }
-    crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, cnt);
+    crackGeo.setDrawRange(0, cnt); crackGlowGeo.setDrawRange(0, Math.floor(cnt / CRK_L) * CRK_G);
   }
   spinTick(rdt); satTick(rdt); satAutoTick(rdt); litTick(rdt); wheelTick(rdt); flipTick(rn); bojeTick(rdt);
   controls.update(); if (!tempo) return;             // zamrznuto: kockice i brod stoje, a kugla se i dalje okreće
