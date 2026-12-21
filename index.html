@@ -122,12 +122,7 @@ html,body{-webkit-tap-highlight-color:transparent}
   #oapp .grana { padding-left: 23px; } #oapp .list { padding: 0 0 8px 23px; }
   #oapp #otkljucaj { width: auto; min-height: 38px; color: #cfe0ff; } #oapp #otkljucaj svg { color: inherit; }
   #close { background: none; border: 0; color: #a3a9b4; }
-body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !important; }
-  #enter::after { content: ''; position: absolute; inset: -20%; pointer-events: none;   /* v4.12: odsjaj koji povremeno prijeđe preko kugle */
-    background: linear-gradient(115deg, transparent 38%, rgba(220,230,250,.07) 44%, rgba(240,245,255,.22) 50%, rgba(220,230,250,.07) 56%, transparent 62%);
-    transform: translateX(-75%); animation: odsjaj 8s ease-in-out 6s infinite; }
-  @keyframes odsjaj { 0% { transform: translateX(-75%); } 28% { transform: translateX(75%); } 100% { transform: translateX(75%); } }
-  #enter { position: fixed; }
+body.smiri canvas, body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !important; }
 </style>
 </head>
 <body>
@@ -146,7 +141,7 @@ body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !impor
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Blagdanska čestitka</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.18</p>
+  <p>Verzija 4.25</p>
   <p class="nl"><span>© 2026 Toni Lončar ·</span> <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a></p>
   <p>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <div id="oapp"><button type="button" id="oGlava" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>O aplikaciji</button>
@@ -3928,7 +3923,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.18';
+const APP_VER = '4.25';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbyMIdC_Jy1SSIX8B1aCQMh5nAqToLre8nf0Os5QUZS21O9eopOC3w1d3P_JaQNNwfxJ/exec';                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -3961,43 +3956,22 @@ let maxZ = 0; window.SPUD_DATA.kocke.forEach(c => { maxZ = Math.max(maxZ, c[2] +
 {                                                   // gumb Uđi: otključa zvuk (mobitel to traži) i pokrene uvod
   const eb = document.getElementById('enter');
   document.getElementById('bar').style.pointerEvents = 'none'; document.body.classList.add('preenter');
-  {                                                 // početni ekran: snijeg u prostoru oko kugle (i ispred i iza nje); kad padne na kuglu, klizi po njoj i pada dalje
-    const cvB = document.getElementById('enterSnow'), cvF = document.getElementById('enterSnowF');
-    const gB = cvB.getContext('2d'), gF = cvF.getContext('2d'), N = 320, fl = [];
-    let W = 0, Hh = 0, dpr = 1, last = performance.now(), cx = 0, cy = 0, rr = 1;
-    const fit = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; Hh = window.innerHeight; for (const c of [cvB, cvF]) { c.width = W * dpr; c.height = Hh * dpr; } };
+  {                                                 // v4.20: početni ekran – isti lagani snijeg kao na kraju čestitke
+    const cvB = document.getElementById('enterSnow'), cv = document.getElementById('enterSnowF'); cvB.remove();
+    const g = cv.getContext('2d'), fl = []; let W = 0, Hh = 0, dpr = 1, last = performance.now();
+    const fit = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; Hh = window.innerHeight; cv.width = W * dpr; cv.height = Hh * dpr; };
     fit(); window.addEventListener('resize', fit);
-    // prostor u polumjerima kugle: x lijevo-desno, y dolje, z prema gledatelju (+) ili iza kugle (-)
-    const spawn = (f, top) => {
-      const xs = W / 2 / rr + 0.3, ys = Hh / 2 / rr;
-      f.x = (Math.random() * 2 - 1) * xs; f.y = top ? -ys - 0.1 - Math.random() * 0.3 : (Math.random() * 2 - 1) * ys;
-      f.z = (Math.random() * 2 - 1) * 1.8; f.vx = 0; f.vy = 0.12; f.vz = 0;
-      f.r = 1.1 + Math.random() * 1.9; f.a = 0.4 + Math.random() * 0.5; f.ph = Math.random() * 6.28;
-    };
-    let inited = false;
+    const mk = top => ({ x: Math.random() * W, y: top ? -10 : Math.random() * Hh, r: 1.1 + Math.random() * 1.9, v: 22 + Math.random() * 26, ph: Math.random() * 6.28, a: 0.4 + Math.random() * 0.5, age: top ? 9 : 0 });
+    for (let i = 0; i < 110; i++) fl.push(mk(false));
+    eb.addEventListener('click', () => { cv.style.opacity = '0'; setTimeout(() => cv.remove(), 700); });
     (function snow() {
-      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const b = null;                               // v4.11: početni ekran bez snijega – samo zamračena kugla i Uđi
-      if (!b) { cvB.remove(); cvF.remove(); return; }
-      const br = b.getBoundingClientRect(); cx = br.left + br.width / 2; cy = br.top + br.height / 2; rr = Math.max(40, br.width / 2);
-      if (!inited) { inited = true; for (let i = 0; i < N; i++) { const f = {}; spawn(f, false); fl.push(f); } }
-      for (const g of [gB, gF]) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh); g.fillStyle = '#ffffff'; }
-      const t = now / 1000;
-      for (const f of fl) {
-        const sx = Math.sin(t * 0.8 + f.ph) * 0.06, sz = Math.cos(t * 0.6 + f.ph * 1.3) * 0.06;
-        f.vx += (sx - f.vx) * 1.5 * dt; f.vz += (sz - f.vz) * 1.5 * dt; f.vy += ((0.16 + f.r * 0.03) - f.vy) * 1.2 * dt;   // pada s laganim njihanjem u sve tri smjera
-        f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
-        const d = Math.hypot(f.x, f.y, f.z);
-        if (d < 1.01) {                               // udarila u kuglu: ostaje na površini i klizi po njoj (i preko prednje strane stakla)
-          const nx = f.x / d, ny = f.y / d, nz = f.z / d; f.x = nx * 1.01; f.y = ny * 1.01; f.z = nz * 1.01;
-          const vn = f.vx * nx + f.vy * ny + f.vz * nz; if (vn < 0) { f.vx -= vn * nx; f.vy -= vn * ny; f.vz -= vn * nz; }
-          f.vx *= 0.985; f.vy *= 0.985; f.vz *= 0.985;
-        }
-        if (f.y > Hh / 2 / rr + 0.2 || Math.abs(f.z) > 2.2) spawn(f, true);
-        const px = cx + f.x * rr, py = cy + f.y * rr, sc = 1 + f.z * 0.22;   // bliže pahulje su veće
-        const behind = f.z < 0 && Math.hypot(f.x, f.y) < 1;   // iza kugle: crta se ispod gumba, pa se nazire kroz staklo
-        const g = behind ? gB : gF;
-        g.globalAlpha = f.a * (f.z < 0 ? 0.75 : 1); g.beginPath(); g.arc(px, py, Math.max(0.6, f.r * sc), 0, 6.2832); g.fill();
+      if (!cv.isConnected) return;
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh); g.fillStyle = '#fff';
+      for (let i = 0; i < fl.length; i++) {
+        const f = fl[i]; f.age += dt; f.y += f.v * dt; f.x += Math.sin(t * 0.8 + f.ph) * 12 * dt;
+        if (f.y > Hh + 10) { fl[i] = mk(true); continue; }
+        g.globalAlpha = f.a * Math.min(1, f.age / 2); g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.2832); g.fill();
       }
       requestAnimationFrame(snow);
     })();
@@ -4031,34 +4005,45 @@ const glass = new THREE.Mesh(
 );
 const staklo = new THREE.Group(); globe.add(staklo);   // v4.16: staklo s pukotinom, za vrijeme smirivanja okreće se samo ono
 staklo.add(glass);
+const TH = 0.006, RI = R * (1 - TH);                 // v4.21: debljina stakla (dio polumjera) i polumjer unutarnje stijenke
+function rubMat(col, fn) {                          // prozirni sloj koji je jači prema obodu kugle (kao svjetlo kroz debelo staklo)
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec3 vN; varying vec3 vV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vN = normalize(normalMatrix * normal); vV = normalize(-mvPosition.xyz);');
+    sh.fragmentShader = 'varying vec3 vN; varying vec3 vV;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(' + col + ', clamp(' + fn + ', 0.0, 1.0)); }');
+  };
+  return m;
+}
+glass.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.001, 96, 72), rubMat('0.80, 0.89, 1.0', 'pow(f, 7.0) * 0.12 + pow(f, 22.0) * 0.45')));   // vanjska stijenka: svijetli rub
+glass.add(new THREE.Mesh(new THREE.SphereGeometry(RI, 96, 72), rubMat('0.16, 0.20, 0.26', 'pow(f, 30.0) * 0.55')));                     // unutarnja stijenka: tanka tamnija crta unutar svijetlog ruba
 
 // pukotina na staklu: prava pukotina = uska tamna pukotina u staklu, s tankim svijetlim rubom koji hvata svjetlo
 const crackPaths = [];
 function crackPath(t, p, a, n, w0) {                // nazubljena šetnja po sferi; w = širina pukotine, tanji prema kraju
   const path = [{ t, p, a, w: w0 }];
   for (let i = 0; i < n; i++) {
-    a += (Math.random() - 0.5) * 0.7;
+    a += (Math.random() - 0.5) * 0.18 + (Math.random() < 0.12 ? (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.45) : 0);   // staklo puca u skoro ravnim potezima s naglim lomovima
     t = Math.min(Math.PI - 0.05, Math.max(0.05, t + Math.cos(a) * 0.04));
     p += Math.sin(a) * 0.04 / Math.max(0.25, Math.sin(t));
     path.push({ t, p, a, w: w0 * (1 - 0.6 * (i + 1) / n) });
   }
   return path;
 }
-function crackRibbon(rs, widthScale) {               // trake pukotine na polumjeru R*rs; svaka trka ima svoju širinu
-  const verts = [];
+function crackRibbon(rs, widthScale) {               // v4.21: pukotina kroz debljinu stakla; po odsječku 12 točaka u obje geometrije (rastu zajedno)
+  const verts = [], glow = rs < 1.003;              // tamna: crta na vanjskoj i na unutarnjoj stijenci; svijetla: odsjaj uz crtu i ploha loma između stijenki
+  const sph = (q, r) => new THREE.Vector3(r * Math.sin(q.t) * Math.cos(q.p), r * Math.cos(q.t), r * Math.sin(q.t) * Math.sin(q.p));
+  const quad = (a, b, c, d) => verts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, b.x, b.y, b.z, d.x, d.y, d.z);
   for (const path of crackPaths) {
-    const P = path.map(q => { const r = R * rs; return new THREE.Vector3(r * Math.sin(q.t) * Math.cos(q.p), r * Math.cos(q.t), r * Math.sin(q.t) * Math.sin(q.p)); });
-    const L = [], Rr = [];
-    for (let i = 0; i < P.length; i++) {
-      const prev = P[Math.max(0, i - 1)], next = P[Math.min(P.length - 1, i + 1)];
-      const T = new THREE.Vector3().subVectors(next, prev).normalize();
-      const N = P[i].clone().normalize();
-      const S = new THREE.Vector3().crossVectors(N, T).normalize().multiplyScalar(path[i].w * widthScale / 2);
-      L.push(P[i].clone().add(S)); Rr.push(P[i].clone().sub(S));
-    }
-    for (let i = 0; i < P.length - 1; i++) {
-      verts.push(L[i].x, L[i].y, L[i].z, L[i + 1].x, L[i + 1].y, L[i + 1].z, Rr[i].x, Rr[i].y, Rr[i].z);
-      verts.push(Rr[i].x, Rr[i].y, Rr[i].z, L[i + 1].x, L[i + 1].y, L[i + 1].z, Rr[i + 1].x, Rr[i + 1].y, Rr[i + 1].z);
+    const band = r => { const P = path.map(q => sph(q, r)), L = [], Rr = [];
+      for (let i = 0; i < P.length; i++) {
+        const T = new THREE.Vector3().subVectors(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
+        const S = new THREE.Vector3().crossVectors(P[i].clone().normalize(), T).normalize().multiplyScalar(path[i].w * widthScale / 2);
+        L.push(P[i].clone().add(S)); Rr.push(P[i].clone().sub(S));
+      } return [L, Rr, P]; };
+    const [Lo, Ro_] = band(R * rs), [Li, Ri] = band(RI * (glow ? 1.002 : 0.997)), Po = path.map(q => sph(q, R * 1.0005)), Pi = path.map(q => sph(q, RI * 0.999));
+    for (let i = 0; i < path.length - 1; i++) {
+      quad(Lo[i], Lo[i + 1], Ro_[i], Ro_[i + 1]);
+      if (glow) quad(Po[i], Po[i + 1], Pi[i], Pi[i + 1]); else quad(Li[i], Li[i + 1], Ri[i], Ri[i + 1]);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -4070,9 +4055,9 @@ function crackNew() {                               // nova prva pukotina (i nak
   const t0 = 0.6 + Math.random() * 0.5, p0 = Math.random() * Math.PI * 2;   // svaki put drugo mjesto početka
   const main = crackPath(t0, p0, 0.6 + (Math.random() - 0.5) * 0.4, 60, 0.02);
   crackPaths.push(main);
-  for (const k of [22, 42]) {                        // dvije kratke grane, odvojene od glavne pukotine
+  for (const k of [14, 22, 33, 42, 51]) {            // kratke grane pod oštrim kutom, kao u pravom staklu
     const side = Math.random() < 0.5 ? -1 : 1;
-    crackPaths.push(crackPath(main[k].t, main[k].p, main[k].a + side * (1.0 + Math.random() * 0.3), 8, 0.01));
+    crackPaths.push(crackPath(main[k].t, main[k].p, main[k].a + side * (0.45 + Math.random() * 0.5), 5 + Math.floor(Math.random() * 9), 0.009));
   }
 }
 crackNew();
@@ -4286,7 +4271,7 @@ function initPavilion() {                           // paviljon je sakriven dok 
 // svjetla u prozorima: kad kugla pukne, scena potone u mrak dok se staklo razlijeće; prvo zasvijetle svjetiljke uz stubište,
 // zatim se prozori pale jedan po jedan (nikad svi), staklene trake Kajzerice zatrepere kao neonke, pagoda i zlatni vrh zasvijetle zadnji;
 // poslije se poneki prozor ugasi ili upali, kao da se ljudi kreću po sobama. Sve ima blagi sjaj.
-const LIT_DARK = [0, 2.5, 0.94];                    // mrak: od, trajanje, koliko tamnije (0,94 = skoro potpuni mrak)
+const LIT_DARK = [0, 2.5, 0.89];                    // mrak: od, trajanje, koliko tamnije (0,94 = skoro potpuni mrak)
 const LIT_LAMP = 2.6, LIT_FIRST = 3.0, LIT_LAST = 9.5, LIT_PAGODA = 7.5;
 const LIT_IN = 0.4, LIT_OUT = 0.8;                  // prozor se mekano pali (s) i gasi (s)
 let litLev = null, litCol0 = null;                  // trenutna jačina svakog prozora i njegova puna boja
@@ -4760,6 +4745,7 @@ function extendCrack() {                             // pukotina se produlji s o
   const tipB = crackTipB || [{ t: m0.t, p: m0.p, a: m0.a + Math.PI, w: m0.w }], lastB = tipB[tipB.length - 1];   // drugi kraj kreće od početka glavne pukotine prema suprotnoj strani
   crackTip = crackPath(lastA.t, lastA.p, lastA.a, 36, 0.02); crackPaths.push(crackTip);
   crackTipB = crackPath(lastB.t, lastB.p, lastB.a, 36, 0.02); crackPaths.push(crackTipB);
+  for (const tip of [crackTip, crackTipB]) { const k = 8 + Math.floor(Math.random() * 20), side = Math.random() < 0.5 ? -1 : 1; crackPaths.push(crackPath(tip[k].t, tip[k].p, tip[k].a + side * (0.45 + Math.random() * 0.5), 5 + Math.floor(Math.random() * 9), 0.009)); }
   crackFrom = crackVerts;
   crackGeo.dispose(); crackGlowGeo.dispose();
   crackGeo = crackRibbon(1.004, 1.0); crackGlowGeo = crackRibbon(1.001, 1.5);
@@ -4789,15 +4775,25 @@ function startFinale() {
   if (optsOn()) { igraReset(); finIzIgre = true; }                               // pukotine se rašire po cijeloj kugli i podijele je na nepravilne komade
   finCss = {}; FIN_IDS.forEach(id => { const e = document.getElementById(id); if (e) finCss[id] = e.style.cssText; });
   FIN_IDS.forEach(id => { const el = document.getElementById(id), d = id === 'sat' ? 900 : 0; if (el) { el.style.pointerEvents = 'none'; setTimeout(() => { el.style.transition = 'opacity .6s'; el.style.opacity = '0'; }, d); setTimeout(() => { el.style.display = 'none'; }, d + 700); } });   // sat najprije bljesne na ponoć   // ponoć: ostaju samo poruka i gumb i
-  const now = performance.now() / 1000, K = 7, seeds = [];
-  for (let i = 0; i < K; i++) seeds.push(new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize());
-  const sg = new THREE.SphereGeometry(R, 72, 54).toNonIndexed(), pos = sg.attributes.position, nTri = pos.count / 3;
+  const now = performance.now() / 1000, seeds = [];
+  {                                                 // v4.21: kugla puca po postojećim pukotinama: parovi točaka s obje strane pukotine, granica između njih je sama pukotina
+    const sph = q => new THREE.Vector3(Math.sin(q.t) * Math.cos(q.p), Math.cos(q.t), Math.sin(q.t) * Math.sin(q.p));
+    crackPaths.forEach(path => { if (path.length < 12) return;
+      for (let i = 4; i < path.length - 2; i += 13) {
+        const P = sph(path[i]), T = sph(path[i + 1]).sub(sph(path[i - 1])).normalize(), S = new THREE.Vector3().crossVectors(P, T).normalize();
+        for (const sg of [1, -1]) seeds.push(P.clone().addScaledVector(S, 0.11 * sg).normalize());
+      } });
+    const near = v => seeds.some(q => q.dot(v) > 0.93);
+    for (let n = 0; seeds.length < 70 && n < 400; n++) { const v = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize(); if (!near(v) && (seeds.length < 8 || Math.random() < 0.3)) seeds.push(v); }
+  }
+  const K = seeds.length;
+  const sg = new THREE.SphereGeometry(R, 128, 96).toNonIndexed(), pos = sg.attributes.position, nTri = pos.count / 3;
   const owner = new Int16Array(nTri), cen = new THREE.Vector3(), tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const shardV = seeds.map(() => []);
   for (let t = 0; t < nTri; t++) {
     for (let q = 0; q < 3; q++) tri[q].fromBufferAttribute(pos, t * 3 + q);
     cen.copy(tri[0]).add(tri[1]).add(tri[2]).normalize();
-    const w = 0.12 * Math.sin(cen.x * 9 + cen.y * 7) * Math.sin(cen.z * 8 - cen.x * 5);   // nepravilni rubovi komada
+    const w = 0.03 * Math.sin(cen.x * 9 + cen.y * 7) * Math.sin(cen.z * 8 - cen.x * 5);   // nepravilni rubovi komada
     let best = 0, bd = -9; seeds.forEach((s, i) => { const d = s.dot(cen) + (i % 2 ? w : -w); if (d > bd) { bd = d; best = i; } });
     owner[t] = best; for (let q = 0; q < 3; q++) shardV[best].push(tri[q].x, tri[q].y, tri[q].z);
   }
@@ -4807,13 +4803,15 @@ function startFinale() {
     const kk = [key(A), key(B)].sort().join('|'), e = edges.get(kk);
     if (e) e.o.push(owner[t]); else edges.set(kk, { A, B, o: [owner[t]] });
   }
-  const start = seeds[0].clone().multiplyScalar(R), seg = [];
+  const p0 = crackPaths[0][0], start = new THREE.Vector3(Math.sin(p0.t) * Math.cos(p0.p), Math.cos(p0.t), Math.sin(p0.t) * Math.sin(p0.p)).multiplyScalar(R), seg = [];   // nove pukotine se šire od prve
   for (const e of edges.values()) if (e.o.length === 2 && e.o[0] !== e.o[1]) seg.push(e);
   seg.sort((x, y) => x.A.distanceTo(start) - y.A.distanceTo(start));   // pukotine se šire od jednog mjesta po cijeloj kugli
   const lv = []; seg.forEach(e => { const A = e.A.clone().multiplyScalar(1.004), B = e.B.clone().multiplyScalar(1.004); lv.push(A.x, A.y, A.z, B.x, B.y, B.z); });
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lv, 3)); lg.setDrawRange(0, 0);
   const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x111111 })); staklo.add(lines);
-  finale = { t0: now, seeds, shardV, lines, nLine: lv.length / 3, split: false, shards: [] };
+  const shardE = seeds.map(() => []);               // rubovi komada: ploha loma između vanjske i unutarnje stijenke
+  for (const e of edges.values()) if (e.o.length === 2 && e.o[0] !== e.o[1]) for (const o of e.o) { const A = e.A, B = e.B, a = A.clone().multiplyScalar(RI / R), b = B.clone().multiplyScalar(RI / R); shardE[o].push(A.x, A.y, A.z, B.x, B.y, B.z, a.x, a.y, a.z, a.x, a.y, a.z, B.x, B.y, B.z, b.x, b.y, b.z); }
+  finale = { t0: now, seeds, shardV, shardE, lines, nLine: lv.length / 3, split: false, shards: [] };
   sfx.crack(false);
 }
 function finaleTick(now) {
@@ -4824,8 +4822,14 @@ function finaleTick(now) {
     if (t < RING_T + 0.05) return;
     F.split = true; sfx.crack(true); sfx.collapse(); F.snap = { dmode: dmode.slice(), dpos: dpos.slice(), drot: drot.slice() };
     F.seeds.forEach((s, i) => {                      // komadi stakla
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(F.shardV[i], 3)); g.computeVertexNormals();
+      const V = F.shardV[i], k = RI / R, all = V.slice();   // vanjska i unutarnja stijenka komada
+      for (let j = 0; j < V.length; j += 9) all.push(V[j] * k, V[j + 1] * k, V[j + 2] * k, V[j + 6] * k, V[j + 7] * k, V[j + 8] * k, V[j + 3] * k, V[j + 4] * k, V[j + 5] * k);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(all, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, glass.material.clone()); m.material.side = THREE.DoubleSide;
+      if (F.shardE[i].length) {                       // rub komada hvata svjetlo dok se vrti
+        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(F.shardE[i], 3)); ge.computeVertexNormals();
+        m.add(new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: 0xcfe0ea, emissive: 0x5d7684, emissiveIntensity: 0.4, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })));
+      }
       const ax = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       staklo.add(m); F.shards.push({ m, dir: s.clone(), ax, sp: 0.5 + Math.random() * 0.5, op: m.material.opacity });
     });
@@ -4843,8 +4847,8 @@ function finaleTick(now) {
     if (!s.m.parent) continue;
     s.m.position.copy(s.dir).multiplyScalar(R * s.sp * (ts + 0.15 * ts * ts));
     s.m.quaternion.setFromAxisAngle(s.ax, 0.6 * ts);
-    s.m.material.opacity = s.op * Math.max(0, 1 - ts / SHARD_T);
-    if (ts > SHARD_T) { staklo.remove(s.m); s.m.geometry.dispose(); }
+    const fo = Math.max(0, 1 - ts / SHARD_T); s.m.material.opacity = s.op * fo; if (s.m.children[0]) s.m.children[0].material.opacity = 0.7 * fo;
+    if (ts > SHARD_T) { staklo.remove(s.m); s.m.geometry.dispose(); if (s.m.children[0]) { s.m.children[0].geometry.dispose(); s.m.children[0].material.dispose(); } }
   }
   endTick(ts);
 }
@@ -5653,6 +5657,7 @@ function pressPahulje() {
   } else {                                          // šesti: cijeli ostatak MUO, uz urušavanje
     from = poolCount; to = debrisCount; sinkOn = 1;
     if (!modeManual) { setRotMode(5); rotIcon(); }  // od eksplozije nadalje: Slobodni brod
+    document.body.classList.add('smiri'); ptrs.clear(); spinVel.set(0, 0, 0);   // v4.25: od eksplozije MUO-a do smirivanja paviljona kugla se ne može dirati
     pavRevealAt = now + WH_TS;                        // paviljon se pojavi u sredini nakon rušenja
     pavSwirlAt = now + WH_TS;                         // tada 80% kocaka krene u vrtlog ispod paviljona
     crackT0 = performance.now(); crackMesh.visible = true; crackLight.visible = true;
@@ -6154,7 +6159,7 @@ modelReady.then(() => { document.getElementById('loading').style.display = 'none
 // ---------- info, petlja ----------
 const overlay = document.getElementById('overlay');
 {                                                   // dolje desno samo "i": dodir iz njega izvuče potpis, kose redove koji se prema kutu skraćuju i sami čine trokut; drugi dodir (ili 7 s mira) uvuče ih natrag
-  const ROWS = ['impresum', 'CC BY-NC-ND 4.0', '© 2026 2027 Toni Lončar', 'Čestitka svima u ŠPUD-ovoj priči'], PITCH = 17;   // od kuta prema van; duljine su prirodne, slova se ne razmiču
+  const ROWS = ['impresum', 'CC BY-NC-ND 4.0', '© 2026 2027 Toni Lončar', 'Za sve koji su dio ŠPUD-ove priče'], PITCH = 17;   // od kuta prema van; duljine su prirodne, slova se ne razmiču
   const svg = document.getElementById('sigSvg'), g2 = document.createElement('canvas').getContext('2d'); g2.font = '11px ' + getComputedStyle(document.body).fontFamily;
   const el = (n, at, up) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in at) e.setAttribute(k, at[k]); up.appendChild(e); return e; };
   const W = ROWS.map(t => g2.measureText(t).width), D0 = Math.max(...W.map((w, k) => w / 2 - 10.4 - k * PITCH));   // najmanja udaljenost na kojoj svi redovi stanu u kut
@@ -6248,6 +6253,7 @@ const twistAngle = () => { const [a, b] = [...ptrs.values()]; return Math.atan2(
 const SMIRI = { od: 1.4 };                          // kreće 1,4 s nakon početka gradnje paviljona; traje 3 do 7 s, ovisno o tome koliko treba okrenuti
 let smiri = null;
 function smiriTick(now) {
+  if ((smiri === 'gotovo' || finale) && document.body.classList.contains('smiri')) document.body.classList.remove('smiri');   // sigurnost: dodir se uvijek vrati
   if (smiri === 'gotovo' || !pavShown || !pavSwirlAt || finale || now < pavSwirlAt + SMIRI.od) return;
   const up = Y_AXIS.clone().applyQuaternion(world.quaternion).normalize();
   if (!smiri) {
