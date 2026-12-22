@@ -143,10 +143,11 @@ body.smiri canvas, body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Blagdanska čestitka</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.43</p>
+  <p>Verzija 4.44</p>
   <p class="nl"><span id="potpis">© 2026 Toni Lončar ·</span> <span>CC BY-NC-ND 4.0</span><!-- licenca: https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr --></p>
  <!-- v4.42: "O aplikaciji" je vidljiv; kontakt i tipka za skrivene opcije su na njegovu dnu (gornji skriveni redak kontakta ostaje samo u kodu). -->
 <!-- v4.43: nakon prvog kucanja čaša val prođe kroz mrežu i skupi se u ŠPUD znak iznad rečenice (modul "ŠPUD mreža", znak: Mirko Ilić). -->
+<!-- v4.44: svjetla samo u zadnjim sekundama: mrak na 5 s do ponoći, paljenje od 4 s (prije: zadnjih 10 s). -->
   <p hidden>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <div id="oapp"><button type="button" id="oGlava" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>O aplikaciji</button>
     <div class="grana" hidden>Izrađeno pomoću AI alata.
@@ -3928,7 +3929,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.43';
+const APP_VER = '4.44';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = '';   // v4.33: analitika izbačena (brojač isključen, ništa se ne šalje)                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -4337,10 +4338,12 @@ function litState(k, ts) {
 // v4.41: svjetla se pale sa zadnjih 10 sekundi na satu (svaka sekunda ih gura korak dalje); kad krene kraj, ostatak se upali ubrzano dok se pukotine šire, pa slijedi jedan prasak
 const LIT_KRAJ = 10, LIT_BRZO = 10 / 3.5;
 let litTs = 0;
+// v4.44: 5 s prije ponoći pada mrak, s 4. sekundom kreću svjetla (lampa i prvi prozori), pa svaka sekunda upali svoju skupinu; u ponoć ostatak ubrzano
+function litCilj(R) { return R > 5 ? 0 : R === 5 ? 2.5 : Math.min(LIT_KRAJ, 3.4 + (4 - R) * (LIT_KRAJ - 3.4) / 4); }
 function litTick(dt) {
   if (!litIM) return;
-  const cilj = finale ? LIT_KRAJ : satOn && !satOff && !skok && !optsOn() ? Math.max(0, Math.min(LIT_KRAJ, LIT_KRAJ - (FINALE_TAPS - tapCount))) : 0;
-  if (litTs < cilj) litTs = Math.min(cilj, litTs + dt * (finale ? LIT_BRZO : 1.6)); else litTs = Math.max(cilj, litTs - dt * 6);
+  const cilj = finale ? LIT_KRAJ : satOn && !satOff && !skok && !optsOn() ? litCilj(FINALE_TAPS - tapCount) : 0;
+  if (litTs < cilj) litTs = Math.min(cilj, litTs + dt * (finale ? LIT_BRZO : 2.5)); else litTs = Math.max(cilj, litTs - dt * 6);
   const ts = finale && finale.split ? LIT_KRAJ + 0.01 : litTs > 0 ? litTs : -1;
   // jačina svakog prozora: mekano se pali i gasi; neonka u trzajima ide odmah
   let ch = false, sum = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color(), ids = litIM.userData.ids, pad = U * 0.35, pad2 = U * 1.0;
