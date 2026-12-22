@@ -34,7 +34,7 @@ ZVUKOVI
 <!-- sličica koja se pokaže kad se link pošalje u Viber, WhatsApp, mail (slika slicica.jpg stoji uz ovu datoteku na GitHubu) -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Zdravica">
-<meta property="og:description" content="Blagdanska čestitka za sve koji su dio ŠPUD-ove priče">
+<meta property="og:description" content="Za sve koji su dio ŠPUD-ove priče">
 <meta property="og:url" content="https://tlaplikacije.github.io/stipebozic/">
 <meta property="og:image" content="https://tlaplikacije.github.io/stipebozic/slicica.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -42,7 +42,7 @@ ZVUKOVI
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ŠPUD od kockica u snježnoj kugli">
 <meta property="og:locale" content="hr_HR">
-<meta name="description" content="Blagdanska čestitka za sve koji su dio ŠPUD-ove priče">
+<meta name="description" content="Za sve koji su dio ŠPUD-ove priče">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Interaktivna blagdanska čestitka: snježna kugla sa zgradom ŠPUD-a od kockica, koja se ruši i pretvara u snijeg, a iz njega nastaju Kineski paviljon i kajzerica. Prstom ili mišem se kugla okreće i kucka po staklu, sat ide prema ponoći, a onda kugla pukne i pojavi se čestitka. Tamna pozadina, 3D prikaz, zvuk.">
 <style>
@@ -157,7 +157,7 @@ body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !impor
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Zdravica</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.54</p>
+  <p>Verzija 4.55</p>
   <p class="nl"><span id="potpis">© 2026 Toni Lončar ·</span> <span>CC BY-NC-ND 4.0</span><!-- licenca: https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr --></p>
  <!-- v4.42: "O aplikaciji" je vidljiv; kontakt i tipka za skrivene opcije su na njegovu dnu (gornji skriveni redak kontakta ostaje samo u kodu). -->
 <!-- v4.43: nakon prvog kucanja čaša val prođe kroz mrežu i skupi se u ŠPUD znak iznad rečenice (modul "ŠPUD mreža", znak: Mirko Ilić). -->
@@ -3959,7 +3959,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.54';
+const APP_VER = '4.55';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = '';   // v4.33: analitika izbačena (brojač isključen, ništa se ne šalje)                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
