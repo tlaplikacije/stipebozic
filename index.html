@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
 =====================================================================
-BLAGDANSKA ČESTITKA svima u ŠPUD-ovoj priči, interaktivna
+ZDRAVICA, blagdanska čestitka svima u ŠPUD-ovoj priči, interaktivna
 © 2026 2027 Toni Lončar · Licenca: CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr
 (vrijedi za sve osim dijelova drugih autora navedenih dolje)
 Izrađeno pomoću AI alata.
@@ -30,11 +30,11 @@ ZVUKOVI
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Blagdanska čestitka</title>
+<title>Zdravica</title>
 <!-- sličica koja se pokaže kad se link pošalje u Viber, WhatsApp, mail (slika slicica.jpg stoji uz ovu datoteku na GitHubu) -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="Blagdanska čestitka">
-<meta property="og:description" content="Za sve koji su dio ŠPUD-ove priče">
+<meta property="og:title" content="Zdravica">
+<meta property="og:description" content="Blagdanska čestitka za sve koji su dio ŠPUD-ove priče">
 <meta property="og:url" content="https://tlaplikacije.github.io/stipebozic/">
 <meta property="og:image" content="https://tlaplikacije.github.io/stipebozic/slicica.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -42,7 +42,7 @@ ZVUKOVI
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ŠPUD od kockica u snježnoj kugli">
 <meta property="og:locale" content="hr_HR">
-<meta name="description" content="Za sve koji su dio ŠPUD-ove priče">
+<meta name="description" content="Blagdanska čestitka za sve koji su dio ŠPUD-ove priče">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Interaktivna blagdanska čestitka: snježna kugla sa zgradom ŠPUD-a od kockica, koja se ruši i pretvara u snijeg, a iz njega nastaju Kineski paviljon i kajzerica. Prstom ili mišem se kugla okreće i kucka po staklu, sat ide prema ponoći, a onda kugla pukne i pojavi se čestitka. Tamna pozadina, 3D prikaz, zvuk.">
 <style>
@@ -155,9 +155,9 @@ body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !impor
 <div id="sig"><svg id="sigSvg"></svg><button id="info" aria-label="Informacije">i</button></div>
 <div id="overlay"><div id="dialog">
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
-  <h2>Blagdanska čestitka</h2>
+  <h2>Zdravica</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.53</p>
+  <p>Verzija 4.54</p>
   <p class="nl"><span id="potpis">© 2026 Toni Lončar ·</span> <span>CC BY-NC-ND 4.0</span><!-- licenca: https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr --></p>
  <!-- v4.42: "O aplikaciji" je vidljiv; kontakt i tipka za skrivene opcije su na njegovu dnu (gornji skriveni redak kontakta ostaje samo u kodu). -->
 <!-- v4.43: nakon prvog kucanja čaša val prođe kroz mrežu i skupi se u ŠPUD znak iznad rečenice (modul "ŠPUD mreža", znak: Mirko Ilić). -->
@@ -167,7 +167,7 @@ body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !impor
 <!-- v4.47: paviljon iz modela "Škola Kajzerica · kocke" v1.82 (lođa s tri polja, rešetkasti prozori, svjetiljke, konzole, novo stubište i pagoda); Kajzerica ostaje kakva je bila. -->
 <!-- v4.48: lođa: dva srednja stupa 30 cm bliže (bočni prolazi širi, srednji uži). -->
 <!-- v4.49: prozori na pilonima 25% veći od modela, vrh najgornjeg na 12,23 m, razmaci među prozorima jednaki. -->
-<!-- v4.50: zumiranje radi i dok traje vrtlog; tresenje mobitela u tri stupnja (TRES); tipka natrag kod paviljona pokrene kraj. -->
+<!-- v4.50: zumiranje radi i dok traje vrtlog; tipka natrag kod paviljona pokrene kraj. -->
 <!-- v4.52: rešetke prozora na pilonima: jednostavniji uzorak "prekinuti okvir" s debljim linijama. -->
   <p hidden>Kontakt: <a href="mailto:TLaplikacije@gmail.com" target="_blank" rel="noopener">TLaplikacije@gmail.com</a></p>
   <div id="oapp"><button type="button" id="oGlava" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>O aplikaciji</button>
@@ -3959,7 +3959,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.53';
+const APP_VER = '4.54';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = '';   // v4.33: analitika izbačena (brojač isključen, ništa se ne šalje)                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
@@ -5232,7 +5232,6 @@ canvas.addEventListener('pointermove', e => {        // klizanje preko kugle ods
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (noteP.has(e.pointerId)) setTimeout(() => { noteP.delete(e.pointerId); if (!noteP.size) controls.enableZoom = true; }, 0); }, true);
 // ---------- igra u skrivenim opcijama: tresenje (mobitelom ili tipkom) i magnet (kad je tipka uključena, kockice idu za prstom); ne pomiču sat i ne stvaraju pukotine ----------
 const play = { s: 0, nz: 0, tz: -9, dolje: true, e: 0, v: [0, 0, 0], g: null, on: false, mag: false, t0: 0, p: null, hold: null, rel: false, btn: false, bt: 0, qt: 0, magOn: false, we: 0, wk: 0, zg: false, pl: [] };   // pl: kratki magneti, jedan po odsviranom tonu
-const TRES = { malo: 10, jako: 16, broj: 3 };       // m/s²: prag valova, prag jakog trzaja, koliko trzaja zaredom diže kockice
 const playOK = () => satOn && !finale && optsOn();
 function onMotion(ev) {
   if (!playOK() || !tempo) return;
@@ -5242,14 +5241,10 @@ function onMotion(ev) {
     const g = play.g || (play.g = [b.x, b.y, b.z]); g[0] += (b.x - g[0]) * 0.08; g[1] += (b.y - g[1]) * 0.08; g[2] += (b.z - g[2]) * 0.08;
     a = { x: b.x - g[0], y: b.y - g[1], z: b.z - g[2] };
   }
-  // v4.50: tri stupnja: ispod 1 g ništa; mala trešnja samo zatalasa pod; tek 3 jaka trzaja zaredom dižu kockice
-  const m = Math.hypot(a.x, a.y, a.z), T = window.performance.now() / 1000; if (m < TRES.jako * 0.7) play.dolje = true;
-  if (m >= TRES.jako && play.dolje && T - play.tz > 0.09) { play.nz = T - play.tz < 0.7 ? play.nz + 1 : 1; play.tz = T; play.dolje = false; }
-  if (m < TRES.malo) return;
-  const jako = play.nz >= TRES.broj && T - play.tz < 0.7;
+  const m = Math.hypot(a.x, a.y, a.z); if (m < 6) return;
   const dt = Math.min(0.05, (ev.interval > 1 ? ev.interval / 1000 : ev.interval) || 0.016), c = Math.min(1, 30 / m) * dt * 0.5;
-  const u = jako ? 1 : 0.35; play.v[0] -= a.x * c * u; play.v[1] -= a.y * c * u; play.v[2] -= a.z * c * u;   // kockice zaostaju za staklom
-  if (jako) play.e = Math.max(play.e, Math.min(1, (m - 12) / 24)); else play.s = Math.max(play.s, Math.min(1, 0.35 + (m - TRES.malo) / 20));
+  play.v[0] -= a.x * c; play.v[1] -= a.y * c; play.v[2] -= a.z * c;   // kockice zaostaju za staklom
+  play.e = Math.max(play.e, Math.min(1, (m - 6) / 16));
 }
 function playInit() {                                // poziva se dodirom koji otvori skrivene opcije, jer iPhone samo tada smije pitati za dopuštenje
   if (play.on || typeof DeviceMotionEvent === 'undefined') return; play.on = true;
