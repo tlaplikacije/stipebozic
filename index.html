@@ -29,7 +29,7 @@ ZVUKOVI
 <html lang="hr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Zdravica</title>
 <!-- sličica koja se pokaže kad se link pošalje u Viber, WhatsApp, mail (slika slicica.jpg stoji uz ovu datoteku na GitHubu) -->
 <meta property="og:type" content="website">
@@ -139,9 +139,45 @@ html,body{-webkit-tap-highlight-color:transparent}
   #oapp { border-top: 1px solid #3a414e; margin-top: 12px; padding-top: 6px; }
   #close { background: none; border: 0; color: #a3a9b4; }
 body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !important; }
+  html, body, body > *:not(#overlay) { touch-action: none; } #dialog, #dialog * { touch-action: pan-y; }   /* v4.57: stranica se ne može zumirati dodirom ni dvostrukim dodirom na tipku */
+  html.uski body { position: fixed; left: var(--ux); top: var(--uy); width: var(--uw); height: var(--uh); transform: translateZ(0); }   /* v4.57: krivo široka stranica: sve se složi u vidljivi dio */
+  html.uski #cestitka { width: 92%; font-size: min(calc(var(--uw) * .076), calc(var(--uh) * .052), 40px); }
+  html.uski #dialog { width: min(88%, 380px) !important; }
 </style>
 </head>
 <body>
+<script>
+// ---------- v4.57: čuvar mjere ekrana. Mobilni Chrome nakon izlaska iz cijelog zaslona zna stranici dati preveliku širinu (oko 980), pa se vidi samo gornji lijevi kut ----------
+(() => {
+  const vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'), root = document.documentElement;
+  const dw = Object.getOwnPropertyDescriptor(window, 'innerWidth'), dh = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  if (!vv || !m || !dw || !dw.get || !dh || !dh.get || !matchMedia('(pointer: coarse)').matches) return;
+  const M0 = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover', W = () => dw.get.call(window), H = () => dh.get.call(window); let uski = false, w0 = 0, h0 = 0, ts = [], pok = 0;
+  for (const [n, f, k] of [['innerWidth', W, 'width'], ['innerHeight', H, 'height']]) Object.defineProperty(window, n, { configurable: true, get: () => uski ? Math.round(vv[k]) : f() });
+  const sirina = () => { const a = screen.width, b = screen.height; return vv.width < vv.height ? Math.min(a, b) : Math.max(a, b); };
+  const siroko = () => Math.max(W(), root.clientWidth) > sirina() * 1.15;   // stranica šira od ekrana: ili se vidi samo dio, ili je sve umanjeno (premala kugla s Uđi)
+  const preveliko = () => siroko() && vv.width < Math.max(W(), root.clientWidth) * 0.95;
+  const javi = () => { const w = innerWidth, h = innerHeight; if (w === w0 && h === h0) return; w0 = w; h0 = h; window.dispatchEvent(new Event('resize')); };
+  const slozi = on => {
+    if (on) { const s = root.style; s.setProperty('--ux', vv.offsetLeft + 'px'); s.setProperty('--uy', vv.offsetTop + 'px'); s.setProperty('--uw', vv.width + 'px'); s.setProperty('--uh', vv.height + 'px'); }
+    if (uski !== on) { uski = on; root.classList.toggle('uski', on); }
+  };
+  const provjeri = n => {
+    if (!preveliko()) slozi(false);
+    if (siroko() || vv.scale > 1.02) {
+      if (n < 2 && pok < 4) { pok++; m.content = 'width=' + sirina() + ', initial-scale=1, minimum-scale=1, maximum-scale=1'; setTimeout(() => { m.content = M0; }, 60); }   // prvo: preglednik ponovno pročita pravu mjeru
+      else slozi(preveliko());                      // nije pomoglo: sve se složi u vidljivi dio
+    }
+    javi();
+  };
+  const kreni = e => { if (e && e.type !== 'resize') pok = 0; ts.forEach(clearTimeout); ts = [30, 250, 600, 1200, 2200].map((t, i) => setTimeout(provjeri, t, i)); };
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange', 'visibilitychange']) document.addEventListener(t, kreni);
+  for (const t of ['orientationchange', 'pageshow']) window.addEventListener(t, kreni);
+  window.addEventListener('resize', e => { if (e.isTrusted) { w0 = innerWidth; h0 = innerHeight; if (siroko() || uski) kreni(e); } });
+  vv.addEventListener('resize', e => { if (siroko() || uski || vv.scale > 1.02) kreni(e); });
+  if (siroko()) provjeri(0); kreni();   // i odmah pri otvaranju
+})();
+</script>
 <canvas id="scene"></canvas>
 <div id="dark" style="position:fixed;inset:0;background:#030408;opacity:.8;pointer-events:none;z-index:4"></div>
 <canvas id="enterSnow" style="position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;transition:opacity .6s"></canvas>
@@ -157,7 +193,7 @@ body.smiri #bar, body.smiri #rotm, body.smiri #sat { pointer-events: none !impor
   <div class="tr"><button id="close" type="button" aria-label="Zatvori"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
   <h2>Zdravica</h2>
   <p>svima u ŠPUD-ovoj priči</p>
-  <p>Verzija 4.56</p>
+  <p>Verzija 4.57</p>
   <p class="nl"><span id="potpis">© 2026 Toni Lončar ·</span> <span>CC BY-NC-ND 4.0</span><!-- licenca: https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hr --></p>
  <!-- v4.42: "O aplikaciji" je vidljiv; kontakt i tipka za skrivene opcije su na njegovu dnu (gornji skriveni redak kontakta ostaje samo u kodu). -->
 <!-- v4.43: nakon prvog kucanja čaša val prođe kroz mrežu i skupi se u ŠPUD znak iznad rečenice (modul "ŠPUD mreža", znak: Mirko Ilić). -->
@@ -3959,7 +3995,7 @@ function wheelTick(dt) {
 const sunL = new THREE.DirectionalLight(0xfff1dc, 0), ambL = new THREE.AmbientLight(0xffffff, 0.02);   // uvod: kugla je u mraku, pa se upali svjetlo
 scene.add(sunL.translateY(7).translateZ(2.6)); scene.add(ambL);
 let introT0 = 0, introDone = false, introWait = 0, entered = false, enteredT = 0, modelHidden = false;
-const APP_VER = '4.56';
+const APP_VER = '4.57';
 // ---------- brojač posjeta: šalje samo dva događaja ("pristup" i "kraj"), bez ikakvih osobnih podataka ----------
 const COUNTER_URL = '';   // v4.33: analitika izbačena (brojač isključen, ništa se ne šalje)                            // adresa Google Apps Script web-aplikacije; prazno = brojač je isključen
 const COUNTER_APP = 'Stipe Božić';                  // staro ime čestitke: skript u tablici prima samo njega, pa se ne mijenja bez promjene skripta
